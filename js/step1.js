@@ -6,7 +6,7 @@
 import * as d3 from "https://cdn.jsdelivr.net/npm/d3@7.9.0/+esm";
 import {
   K_MIN, K_MAX, CRISES, PROVINCE, COVID_GUESS_START, GUESS_MIN_K, TEXT,
-  signed, kLabel, calendarLabel,
+  signed, kLabel, calendarLabel, motion,
 } from "./config.js";
 import { loadCore } from "./data.js";
 import { store } from "./state.js";
@@ -274,8 +274,7 @@ export async function mount(el) {
     banner.hidden = false;
     banner.style.opacity = 0;
 
-    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    clipRect.interrupt().transition().duration(reduce ? 0 : REVEAL_MS).ease(d3.easeLinear)
+    clipRect.interrupt().transition().duration(motion(REVEAL_MS)).ease(d3.easeLinear)
       .attr("width", W)
       .on("end", () => {
         covidLabel.attr("x", x(K_MAX) + 8).attr("y", y(vEnd - 1)).attr("text-anchor", "start")

@@ -56,6 +56,14 @@ export function kOf(crisis, year, q) {
   return year * 4 + (q - 1) - (q0.year * 4 + (q0.q - 1));
 }
 
+// ---- motion ----------------------------------------------------------------
+/** Transition length, or 0 when the reader prefers reduced motion
+ *  (or tests set <html data-motion="off">). */
+export function motion(ms) {
+  if (document.documentElement.dataset.motion === "off") return 0;
+  return matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : ms;
+}
+
 // ---- number formatting ----------------------------------------------------
 export const MINUS = "−";
 

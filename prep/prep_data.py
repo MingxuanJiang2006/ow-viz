@@ -7,7 +7,8 @@ Regenerate everything in ow-viz/data/ from the source files in "STA313 Data".
 Needs pandas and numpy only. Outputs:
   data/series.csv        province + 15 CMAs, both recessions, k = -16..+20
   data/baselines.csv     the four baseline quarters and their mean
-  data/geo/*.json        boundary files (EPSG:3347 metres, rounded to 100 m)
+  data/geo/*.json        boundary files (EPSG:3347 metres, rounded to 100 m);
+                         cma15.json carries label anchors lx, ly (representative point)
 
 Definitions (notes.md, do not change):
   k = 0 is 2008 Q4 (2008) and 2020 Q1 (COVID-19); window k = -16..+20
@@ -89,7 +90,20 @@ def check_against_mock(ser):
     print("  series matches mock-design series.csv")
 
 
-def round_geo(src, dst, prop_keys=()):
+def label_anchor(geom):
+    """Point for map labels and leader lines: shapely's representative_point (as in make_figures.py).
+    Falls back to the mean of the outer-ring vertices if shapely is not installed."""
+    try:
+        from shapely.geometry import shape
+        p = shape(geom).representative_point()
+        return round(p.x), round(p.y)
+    except ImportError:
+        rings = [geom["coordinates"][0]] if geom["type"] == "Polygon" else [p[0] for p in geom["coordinates"]]
+        pts = [pt for r in rings for pt in r]
+        return round(sum(p[0] for p in pts) / len(pts)), round(sum(p[1] for p in pts) / len(pts))
+
+
+def round_geo(src, dst, prop_keys=(), anchors=False):
     """Round projected coordinates to 100 m and drop repeated points."""
     g = json.load(open(src))
 
@@ -113,8 +127,11 @@ def round_geo(src, dst, prop_keys=()):
         else:
             polys = [poly(p) for p in geom["coordinates"]]
         polys = [p for p in polys if p]
+        props = {k: f["properties"][k] for k in prop_keys}
+        if anchors:
+            props["lx"], props["ly"] = label_anchor(geom)
         feats.append({"type": "Feature",
-                      "properties": {k: f["properties"][k] for k in prop_keys},
+                      "properties": props,
                       "geometry": {"type": "MultiPolygon", "coordinates": polys}})
     json.dump({"type": "FeatureCollection", "crs": "EPSG:3347", "features": feats},
               open(dst, "w"), separators=(",", ":"))
@@ -132,7 +149,7 @@ def main():
     bases.round(6).to_csv(OUT / "baselines.csv", index=False)
     print(f"  series.csv: {len(ser)} rows; baselines.csv: {len(bases)} rows")
 
-    round_geo(MOCK / "cma15.geojson", OUT / "geo" / "cma15.json", ("cma_code",))
+    round_geo(MOCK / "cma15.geojson", OUT / "geo" / "cma15.json", ("cma_code",), anchors=True)
     round_geo(MOCK / "ontario.geojson", OUT / "geo" / "ontario.json")
     round_geo(MOCK / "quebec.geojson", OUT / "geo" / "quebec.json")
 

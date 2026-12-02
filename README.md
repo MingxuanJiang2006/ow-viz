@@ -32,7 +32,10 @@ You need the server: ES modules and `fetch` don't work from `file://`.
 | `js/main.js` | Boots the app and routes between steps | Rarely |
 | `js/about.js` | "About the data" panel: definitions, sources, limitations | Documentation changes |
 | `js/step1.js` | Step 1 · You draw it | — |
-| `js/maps.js`, `js/trendChart.js`, `js/step2.js` | Step 2 twin maps, trend chart, wiring *(Phase 2)* | — |
+| `js/maps.js` | Reusable twin-map component: `mountTwinMaps(el, {compact, legend})`. Includes the inset, labels and leader lines, hover and select, and the shared legend | Map look or behaviour |
+| `js/slider.js` | Event-time slider and play button: `mountSlider(el, {compact})`. Reads and writes `store.k` | — |
+| `js/trendChart.js` | Selected-CMA trend chart: `mountTrendChart(el)`. Dots at k, hover guide, click to set k | — |
+| `js/step2.js` | Step 2 page: lays out the maps, slider and trend chart, plus the CMA picker | Step 2 wording |
 | `js/step3.js`, `js/step3_q3.js`, `js/step3_q4.js` | Step 3 views *(Phase 3)* | — |
 | `prep/prep_data.py` | Rebuilds `data/` from the source CSVs | Source data changes |
 | `data/` | Generated data. Don't edit by hand; re-run the prep script | — |
@@ -80,11 +83,25 @@ The script needs only pandas and numpy. It checks that `series.csv` reproduces t
 | `pct_raw`, `pct_smooth` | % change from baseline: raw and 2×4 MA |
 | `map_class` | 0–7 |
 
-`data/baselines.csv` has the four baseline quarters and their mean. `data/geo/*.json` holds the boundaries in EPSG:3347 metres, rounded to 100 m.
+`data/baselines.csv` has the four baseline quarters and their mean. `data/geo/*.json` holds the boundaries in EPSG:3347 metres, rounded to 100 m. `cma15.json` features carry `cma_code` and a label anchor `lx`, `ly` (the shapely representative point, as in `make_figures.py`). The maps are drawn with `d3.geoIdentity().reflectY(true)` on these projected coordinates, so they match the mock frames exactly.
 
 ### Step 3 data contracts and placeholders
 
 *(Added in Phase 3.)*
+
+## Interactions and what they are for
+
+| Interaction | Analytical purpose |
+|---|---|
+| Step 1: draw, then check | Makes readers commit to an expectation (a 2008-like rise) before seeing COVID-19 do the opposite |
+| Step 1: hover after reveal | Read the exact 2008, COVID-19 and guess values at any quarter |
+| Slider and play | Compare both recessions at the same distance from their start; watch the regional pattern evolve |
+| Map hover | Exact values for both recessions; the same CMA is outlined on the other map |
+| Map click or CMA picker | Opens that CMA's trends; carries over to Step 3 |
+| Legend hover | Highlights the CMAs in one colour class on both maps; the counts above each swatch give the class sizes (2008 · COVID-19) |
+| Trend hover | Exact values and calendar quarters at any k |
+| Trend click | Moves the slider (and both maps) to that quarter |
+| URL hash | `#step=2&k=6&cma=535` reproduces a view, so links can be shared |
 
 ## Testing checklist (run every phase)
 
