@@ -7,6 +7,10 @@ Regenerate everything in ow-viz/data/ from the source files in "STA313 Data".
 Needs pandas and numpy only. Outputs:
   data/series.csv        province + 15 CMAs, both recessions, k = -16..+20
   data/baselines.csv     the four baseline quarters and their mean
+  data/q3_demographics.csv   OW caseload composition by age / sex / family type / months on assistance
+  data/q4_unemployment.csv   LFS unemployment rate, seasonally adjusted, quarterly mean
+  data/placeholder/*.csv     clearly fake files with the same columns (status = PLACEHOLDER),
+                             used as templates and to test the watermark (?data=placeholder)
   data/geo/*.json        boundary files (EPSG:3347 metres, rounded to 100 m);
                          cma15.json carries label anchors lx, ly (representative point)
 
@@ -72,6 +76,107 @@ def build_series(df):
     assert ser.pct_smooth.notna().all()
     ser["map_class"] = np.digitize(ser.pct_smooth, BREAKS, right=False)
     return ser, pd.DataFrame(bases)
+
+
+# ---------------------------------------------------------------- Q3: who is on OW
+# Column meanings inferred from the OW file (each set sums exactly to `cases`; checked below).
+# Verify against the MCCSS data dictionary before publishing.
+DIMENSIONS = {
+    "Age": [("age24", "Under 25"), ("age2554", "25–54"), ("age55", "55 and over")],
+    "Sex": [("female", "Female"), ("male", "Male")],
+    "Family type": [("fts", "Single"), ("ftsp", "Sole parent"), ("ftc", "Couple")],
+    "Months on assistance": [("moa04", "0–4 months"), ("moa512", "5–12 months"),
+                             ("moa1318", "13–18 months"), ("moa19", "19+ months")],
+}
+
+
+def ma(x):
+    return x.rolling(5, center=True).apply(lambda v: float((v * W_MA).sum()), raw=True)
+
+
+def build_q3(df):
+    for dim, groups in DIMENSIONS.items():
+        tot = df[[c for c, _ in groups]].sum(axis=1)
+        assert np.allclose(tot, df.cases, rtol=2e-4), f"{dim} groups do not sum to cases"  # ≤0.02% unknown
+    rows = []
+    for code, g in df.groupby("cma_code", sort=False):
+        g = g.set_index("q").sort_index()
+        for crisis, c in CRISES.items():
+            q0 = qidx(*c["q0"])
+            base = g.year == c["base_year"]
+            for dim, groups in DIMENSIONS.items():
+                denom = g[[c for c, _ in groups]].sum(axis=1)  # shares within a dimension sum to 100
+                for col, label in groups:
+                    share = g[col] / denom * 100
+                    base_share = share[base].mean()
+                    dpp = share - base_share
+                    pct = (g[col] / g.loc[base, col].mean() - 1) * 100
+                    dpp_s, pct_s = ma(dpp), ma(pct)
+                    for k in range(K_MIN, K_MAX + 1):
+                        q = q0 + k
+                        rows.append(dict(crisis=crisis, cma_code=code, k=k, quarter=qlabel(q), dimension=dim,
+                                         group=label, cases=g.at[q, col], share_pct=share[q],
+                                         base_share_pct=base_share, share_change_pp=dpp[q],
+                                         share_change_pp_smooth=dpp_s[q], pct_change=pct[q],
+                                         pct_change_smooth=pct_s[q], status="observed"))
+    out = pd.DataFrame(rows)
+    assert out.share_change_pp_smooth.notna().all()
+    return out
+
+
+# ---------------------------------------------------------------- Q4: unemployment (LFS)
+# 14-10-0294 (to 2020-12) covers the 2008 window; 14-10-0459 (from 2011-01) the COVID-19 window.
+LFS_TABLE = {"2008": "14100294.csv", "covid": "14100459.csv"}
+LFS_GEO = {
+    "ONT": "Ontario", "505": "Ottawa-Gatineau, Ontario part, Ontario/Quebec", "521": "Kingston, Ontario",
+    "529": "Peterborough, Ontario", "532": "Oshawa, Ontario", "535": "Toronto, Ontario",
+    "537": "Hamilton, Ontario", "539": "St. Catharines-Niagara, Ontario",
+    "541": "Kitchener-Cambridge-Waterloo, Ontario", "543": "Brantford, Ontario", "550": "Guelph, Ontario",
+    "555": "London, Ontario", "559": "Windsor, Ontario", "568": "Barrie, Ontario",
+    "580": "Greater Sudbury, Ontario", "595": "Thunder Bay, Ontario",
+}
+
+
+def build_q4():
+    rows = []
+    for crisis, fname in LFS_TABLE.items():
+        d = pd.read_csv(SRC / fname, usecols=["REF_DATE", "GEO", "Labour force characteristics",
+                                             "Statistics", "Data type", "VALUE"], low_memory=False)
+        d = d[(d["Labour force characteristics"] == "Unemployment rate") & (d.Statistics == "Estimate")
+              & (d["Data type"] == "Seasonally adjusted") & d.GEO.isin(LFS_GEO.values())].copy()
+        d["year"] = d.REF_DATE.str[:4].astype(int)
+        d["month"] = d.REF_DATE.str[5:7].astype(int)
+        d["q"] = d.year * 4 + (d.month - 1) // 3
+        # quarterly mean of the three monthly estimates; a quarter with a missing month stays missing
+        agg = d.groupby(["GEO", "q"]).VALUE.agg(["mean", "count"]).reset_index()
+        agg.loc[agg["count"] < 3, "mean"] = np.nan
+        q0 = qidx(*CRISES[crisis]["q0"])
+        for code, geo in LFS_GEO.items():
+            a = agg[agg.GEO == geo].set_index("q")["mean"]
+            for k in range(K_MIN, K_MAX + 1):
+                rows.append(dict(crisis=crisis, cma_code=code, k=k, quarter=qlabel(q0 + k),
+                                 unemp_rate=a.get(q0 + k, np.nan), status="observed"))
+    out = pd.DataFrame(rows)
+    miss = out[out.unemp_rate.isna() & (out.k >= -4)]
+    assert miss.empty, f"missing LFS quarters:\n{miss}"
+    return out
+
+
+def placeholders(q3, q4):
+    """Clearly fake values with the real files' columns, for the watermark test and as templates."""
+    rng = np.random.default_rng(313)
+    p3 = q3.copy()
+    wave = np.sin((p3.k + 16) / 6) * 3 + rng.normal(0, 0.3, len(p3))
+    for col in ("share_change_pp", "share_change_pp_smooth"):
+        p3[col] = wave.round(2)
+    for col in ("pct_change", "pct_change_smooth"):
+        p3[col] = (wave * 8).round(1)
+    p3[["cases", "share_pct", "base_share_pct"]] = np.nan
+    p3["status"] = "PLACEHOLDER"
+    p4 = q4.copy()
+    p4["unemp_rate"] = (7 + 2 * np.sin((p4.k + 4) / 5) + rng.normal(0, 0.2, len(p4))).round(1)
+    p4["status"] = "PLACEHOLDER"
+    return p3, p4
 
 
 def check_against_mock(ser):
@@ -148,6 +253,17 @@ def main():
     ser.round(6).to_csv(OUT / "series.csv", index=False)
     bases.round(6).to_csv(OUT / "baselines.csv", index=False)
     print(f"  series.csv: {len(ser)} rows; baselines.csv: {len(bases)} rows")
+
+    q3 = build_q3(df)
+    q3.round(4).to_csv(OUT / "q3_demographics.csv", index=False)
+    q4 = build_q4()
+    q4.round(3).to_csv(OUT / "q4_unemployment.csv", index=False)
+    print(f"  q3_demographics.csv: {len(q3)} rows; q4_unemployment.csv: {len(q4)} rows")
+    (OUT / "placeholder").mkdir(exist_ok=True)
+    p3, p4 = placeholders(q3, q4)
+    p3.to_csv(OUT / "placeholder" / "q3_demographics.csv", index=False)
+    p4.to_csv(OUT / "placeholder" / "q4_unemployment.csv", index=False)
+    print("  placeholder/q3_demographics.csv, placeholder/q4_unemployment.csv written")
 
     round_geo(MOCK / "cma15.geojson", OUT / "geo" / "cma15.json", ("cma_code",), anchors=True)
     round_geo(MOCK / "ontario.geojson", OUT / "geo" / "ontario.json")

@@ -36,7 +36,7 @@ export function mountAbout(dialog, openBtn) {
           characteristics, quarterly, for Ontario and 15 census metropolitan areas (CMAs), 2003 Q1–2026 Q1
           (<code>ont-sa-characteristic-ow-ont.csv</code>, <code>ont-sa-characteristic-ow-cma.csv</code>).</li>
         <li>Statistics Canada, Labour Force Survey: tables 14-10-0294 and 14-10-0459 (unemployment rate by CMA,
-          three-month moving average, seasonally adjusted). Used in Step 3.</li>
+          three-month moving average, seasonally adjusted), averaged over the three months of each quarter. Used in Step 3.</li>
         <li>Statistics Canada, 2021 Census cartographic boundary files (CMAs and provinces), simplified.</li>
       </ul>
 
@@ -59,6 +59,12 @@ export function mountAbout(dialog, openBtn) {
           few cases. Use the trend chart's raw line and the tooltip values together.</li>
         <li>The two LFS tables use different boundary vintages (2016 and 2021 CMA definitions); LFS CMA
           estimates have wide sampling error in small CMAs.</li>
+        <li><b>Step 3 groups</b> (age, sex, family type, months on assistance) come from the OW file's columns
+          (<code>age24</code>, <code>fts</code>, <code>moa19</code>, …). Their exact definitions (e.g. whether age and sex
+          refer to the head of the case) are inferred and should be checked against the ministry's data dictionary.
+          Within each dimension the groups add up to the total caseload.</li>
+        <li>Step 3 shares are compared with the group's average share in the baseline year (2007 or 2019), in
+          percentage points; a rise from 20% to 25% is +5 points, not +25%.</li>
         <li>Moving together is not causation: caseloads also respond to policy (e.g. CERB, rate changes,
           eligibility rules), which differed between the two periods.</li>
       </ul>

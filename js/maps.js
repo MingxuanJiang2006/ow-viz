@@ -11,7 +11,7 @@
 // ==========================================================================
 import * as d3 from "https://cdn.jsdelivr.net/npm/d3@7.9.0/+esm";
 import {
-  CRISES, CRISIS_KEYS, PROVINCE, NORTH, MAP_LABEL, SHORT, LABEL_OFFSETS, MAP_EXTENT,
+  CRISES, CRISIS_KEYS, PROVINCE, NORTH, MAP_LABEL, MAP_LABEL_COMPACT, SHORT, LABEL_OFFSETS, MAP_EXTENT,
   MAP_COLORS, BREAK_LABELS, mapClass, mapColor, signed, kLabel, calendarLabel,
 } from "./config.js";
 import { loadCore, loadGeo } from "./data.js";
@@ -41,6 +41,7 @@ export async function mountTwinMaps(el, { compact = false, legend = true } = {})
   const P = ([X, Y]) => proj([X, Y]);
 
   el.classList.add("twin-maps-wrap");
+  if (compact) el.classList.add("compact");
   el.innerHTML = `<div class="twin-maps"></div>${legend ? `<div class="map-legend"></div>` : ""}`;
   const grid = d3.select(el).select(".twin-maps");
   let legendClass = null;   // legend hover: highlight one class on both maps
@@ -76,8 +77,8 @@ export async function mountTwinMaps(el, { compact = false, legend = true } = {})
       const [dx, dy, anchor] = LABEL_OFFSETS[code];
       const a = P([f.properties.lx, f.properties.ly]);
       const t = P([f.properties.lx + dx * 1e3, f.properties.ly + dy * 1e3]);
-      const lines = [].concat(MAP_LABEL[code]);
-      const fs = compact ? 10.5 : 12.5, lh = fs * 0.98;
+      const lines = [].concat((compact ? MAP_LABEL_COMPACT : MAP_LABEL)[code]);
+      const fs = compact ? 15.5 : 12.5, lh = fs * 0.98;
       // leader: from the anchor to the near edge of the label block, shortened 2 px at the label
       const ang = Math.atan2(t[1] - a[1], t[0] - a[0]);
       const len = Math.hypot(t[0] - a[0], t[1] - a[1]) - 4;
@@ -121,7 +122,7 @@ export async function mountTwinMaps(el, { compact = false, legend = true } = {})
       const lt = ins.append("text").attr("class", "inset-label map-label").attr("data-code", code)
         .attr("text-anchor", "middle").attr("x", gx + side / 2);
       lines.forEach((ln, i) => lt.append("tspan").attr("x", gx + side / 2)
-        .attr("y", INSET.h * IN - 6 - (lines.length - 1 - i) * 12).text(ln));
+        .attr("y", INSET.h * IN - 6 - (lines.length - 1 - i) * (compact ? 15 : 12)).text(ln));
       return { code, cmaPath, hov, sel };
     });
 

@@ -36,7 +36,9 @@ You need the server: ES modules and `fetch` don't work from `file://`.
 | `js/slider.js` | Event-time slider and play button: `mountSlider(el, {compact})`. Reads and writes `store.k` | — |
 | `js/trendChart.js` | Selected-CMA trend chart: `mountTrendChart(el)`. Dots at k, hover guide, click to set k | — |
 | `js/step2.js` | Step 2 page: lays out the maps, slider and trend chart, plus the CMA picker | Step 2 wording |
-| `js/step3.js`, `js/step3_q3.js`, `js/step3_q4.js` | Step 3 views *(Phase 3)* | — |
+| `js/step3.js` | Step 3 page: compact maps, slider, the Q3/Q4 selector (a keyboard-navigable tab list) and the subject box | Adding a view |
+| `js/step3_q3.js` | Q3: dot plot at k plus a small chart per group; dimension and measure controls | Q3 chart |
+| `js/step3_q4.js` | Q4: connected scatterplot of unemployment vs caseload, with arrowheads and labels that avoid overlaps | Q4 chart |
 | `prep/prep_data.py` | Rebuilds `data/` from the source CSVs | Source data changes |
 | `data/` | Generated data. Don't edit by hand; re-run the prep script | — |
 
@@ -87,7 +89,65 @@ The script needs only pandas and numpy. It checks that `series.csv` reproduces t
 
 ### Step 3 data contracts and placeholders
 
-*(Added in Phase 3.)*
+Step 3 reads two CSV files, named in `DATA_FILES` in `js/config.js`. `prep/prep_data.py` builds both from real data:
+
+- **Q3**: OW demographics, from the OW caseload files.
+- **Q4**: the LFS unemployment rate, from StatCan tables 14-10-0294 and 14-10-0459.
+
+It also writes a **clearly fake** copy of each to `data/placeholder/`.
+
+- **What placeholder rows do:** whenever any row has `status = PLACEHOLDER`, that view shows a red **PLACEHOLDER DATA** watermark and a warning line, and hides its takeaway.
+- **Preview them:** open `index.html?data=placeholder#step=3` to see the placeholder files without changing anything.
+- **Swap in new data:**
+  1. Replace the file in `data/` with one that has the same columns, or point `DATA_FILES` at a new file.
+  2. Set `status` to anything other than `PLACEHOLDER`, e.g. `observed`.
+
+  No chart code changes are needed.
+
+#### Q3 data: `data/q3_demographics.csv` (one row per crisis × area × quarter × group)
+
+| column | required | meaning |
+|---|---|---|
+| `crisis` | yes | `2008` or `covid` |
+| `cma_code` | yes | `ONT` (province) or a 3-digit CMA code |
+| `k` | yes | Event time, −16…+20 |
+| `quarter` | no | Calendar quarter label, e.g. `2010 Q2` |
+| `dimension` | yes | `Age`, `Sex`, `Family type`, `Months on assistance` (a new value appears as an extra button) |
+| `group` | yes | Group label, e.g. `Under 25`. Rows keep the file's order |
+| `cases` | no | Cases in the group |
+| `share_pct` | no | Group cases ÷ dimension total × 100 |
+| `base_share_pct` | no | Mean `share_pct` over the baseline year (shown as "Baseline share") |
+| `share_change_pp`, `share_change_pp_smooth` | yes (smooth) | `share_pct − base_share_pct`, raw and 2×4 MA. This is the "Share of caseload" measure |
+| `pct_change`, `pct_change_smooth` | yes (smooth) | Group cases vs the group's own baseline mean, in %, raw and 2×4 MA. This is the "Number of cases" measure |
+| `status` | yes | `observed` or `PLACEHOLDER` |
+
+Group definitions are inferred from the OW column names, so verify them against the MCCSS data dictionary:
+
+| Dimension | Columns → groups |
+|---|---|
+| Age | `age24` → Under 25, `age2554` → 25–54, `age55` → 55 and over |
+| Sex | `female`, `male` |
+| Family type | `fts` → Single, `ftsp` → Sole parent, `ftc` → Couple |
+| Months on assistance | `moa04` → 0–4, `moa512` → 5–12, `moa1318` → 13–18, `moa19` → 19+ |
+
+Each set sums to `cases` within 0.02%.
+
+#### Q4 data: `data/q4_unemployment.csv` (one row per crisis × area × quarter)
+
+| column | required | meaning |
+|---|---|---|
+| `crisis` | yes | `2008` or `covid` |
+| `cma_code` | yes | `ONT` or a 3-digit CMA code |
+| `k` | yes | Event time; the chart uses k = −4…+20 (`Q4_K_MIN` in config.js) |
+| `quarter` | no | Calendar quarter label |
+| `unemp_rate` | yes | Unemployment rate, %. Leave it blank if missing; never fill with 0 |
+| `status` | yes | `observed` or `PLACEHOLDER` |
+
+The OW caseload axis comes from `series.csv`, so Q4 needs only the unemployment rate. The real file uses LFS **seasonally adjusted** three-month moving averages, averaged over the three months of each quarter. A quarter with a missing month stays missing. Table 14-10-0294 (to 2020) covers the 2008 window and 14-10-0459 (from 2011) covers the COVID-19 window.
+
+#### Takeaways
+
+The one-sentence takeaways live in `TAKEAWAYS` in `js/config.js` and are written about Ontario as a whole. Edit them there; the chart code never needs touching.
 
 ## Interactions and what they are for
 
@@ -101,6 +161,10 @@ The script needs only pandas and numpy. It checks that `series.csv` reproduces t
 | Legend hover | Highlights the CMAs in one colour class on both maps; the counts above each swatch give the class sizes (2008 · COVID-19) |
 | Trend hover | Exact values and calendar quarters at any k |
 | Trend click | Moves the slider (and both maps) to that quarter |
+| Step 3 CMA selection | Shared with Step 2. With nothing selected, Q3 and Q4 show Ontario |
+| Q3 dimension and measure | Switch between who is on the caseload (share, pp) and how much each group grew (%, same measure as the maps) |
+| Q3 small charts: hover or click | Read the trajectory and jump the slider to a turning point |
+| Q4 dot: hover or click | Exact unemployment and caseload values for that quarter; moves the slider |
 | URL hash | `#step=2&k=6&cma=535` reproduces a view, so links can be shared |
 
 ## Testing checklist (run every phase)
@@ -108,4 +172,5 @@ The script needs only pandas and numpy. It checks that `series.csv` reproduces t
 - No console errors.
 - No overlapping labels.
 - No hyphen used as a minus sign.
+- Step 3: run with `?data=placeholder` and check that the watermark appears.
 - Spot values (smoothed): province COVID minimum −20.8% at k = +5. Toronto k = +6: 2008 +28.7%, COVID −22.2%. Toronto k = +20: +30.5% / +31.2%. Oshawa k = +6: +37.3% / −27.6%.

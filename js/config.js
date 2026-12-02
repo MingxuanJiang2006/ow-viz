@@ -121,9 +121,16 @@ export const SHORT = {
 };
 export const MAP_LABEL = {
   ...SHORT,
+  "505": "Ottawa",
   "539": ["St. Catharines–", "Niagara"],
   "541": ["Kitchener–", "Cambridge–Waterloo"],
   "580": ["Greater", "Sudbury"],
+};
+/** Shorter labels for the compact maps in Step 3 (full names stay in tooltips). */
+export const MAP_LABEL_COMPACT = {
+  ...MAP_LABEL,
+  "539": ["St. Catharines–", "Niagara"],
+  "541": "K–C–W",
 };
 
 /** Label offsets for the southern map (km east, km north, text-anchor) — from make_figures.py */
@@ -155,11 +162,35 @@ export const TEXT = {
   },
 };
 
+// ---- Step 3 ------------------------------------------------------------------
+/** Data files for Step 3. To swap in new data, replace these files (same columns; see README). */
+export const DATA_FILES = {
+  q3: "data/q3_demographics.csv",
+  q4: "data/q4_unemployment.csv",
+  placeholder: {
+    q3: "data/placeholder/q3_demographics.csv",
+    q4: "data/placeholder/q4_unemployment.csv",
+  },
+};
+export const Q4_K_MIN = -4;     // connected scatterplot shows k = −4…+20
+
+/** Order and short definitions of the Q3 dimensions (labels must match the CSV). */
+export const Q3_DIMENSIONS = {
+  "Age": "Age of the case head",
+  "Sex": "Sex of the case head",
+  "Family type": "Single person, sole-parent family, or couple (with or without children)",
+  "Months on assistance": "How long the case has been on Ontario Works",
+};
+
 /**
- * One-sentence takeaways for the Step 3 views. Teammates: edit the text here;
- * the chart code reads it and never needs touching.
+ * One-sentence takeaways for the Step 3 views (Ontario-wide). Teammates: edit the text here;
+ * the chart code reads it and never needs touching. Use true minus signs (−).
  */
 export const TAKEAWAYS = {
-  q3: "Takeaway (draft): edit TAKEAWAYS.q3 in js/config.js.",
-  q4: "Takeaway (draft): edit TAKEAWAYS.q4 in js/config.js.",
+  q3: "Ontario-wide takeaway: after 2008, new cases flooded in, so long-term cases (19+ months on assistance) fell slightly " +
+      "as a share (−1.4 points by quarter +6); after COVID-19, new cases stopped arriving, so their share jumped " +
+      "from 55% to about 68% of Ontario's caseload.",
+  q4: "Ontario-wide takeaway: after 2008, caseloads rose with unemployment and stayed high as it eased; under COVID-19 " +
+      "unemployment jumped to 11.6% while caseloads fell 21%, a decoupling that matches the period of federal " +
+      "income supports (CERB).",
 };

@@ -298,9 +298,13 @@ dialog.about .swatches span { width: 18px; height: 12px; border: 0.5px solid #77
 .inset-frame { fill: #fff; stroke: #7a7a7a; stroke-width: 1; }
 .inset-title { font-size: 10.5px; fill: var(--muted); }
 .inset-label { font-size: 12px; fill: var(--ink); }
-.map-panel.compact .map-label { font-size: 10.5px; }
+.map-panel.compact .map-label { font-size: 15.5px; stroke-width: 4px; }
 .map-panel.compact .inset-title { display: none; }
-.map-panel.compact .inset-label { font-size: 10px; }
+.map-panel.compact .inset-label { font-size: 15px; }
+.map-panel.compact .map-title { font-size: 15px; }
+.map-panel.compact .map-selected { stroke-width: 4.5; }
+.twin-maps-wrap.compact .twin-maps { max-width: 760px; }
+.twin-maps-wrap.compact .map-legend { max-width: 620px; margin-top: 8px; }
 
 .map-tip {
   position: absolute; z-index: 5; pointer-events: none;
@@ -400,3 +404,73 @@ dialog.about .swatches span { width: 18px; height: 12px; border: 0.5px solid #77
 .k-dot { stroke: #fff; stroke-width: 2; }
 .k-dot-label { font-size: 14px; font-weight: 700; paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
 .k-leader { stroke-width: 0.9; fill: none; }
+
+/* ---------------------------------------------------------------- step 3 */
+.s3-main { display: grid; grid-template-columns: 230px 1fr; gap: 28px; margin-top: 22px; align-items: start; }
+.s3-side { position: sticky; top: 110px; }
+.q-tabs { display: flex; flex-direction: column; gap: 8px; }
+.q-tabs [role=tab] {
+  font: inherit; text-align: left; cursor: pointer;
+  background: #fff; border: 1px solid var(--panel-edge); border-radius: var(--radius);
+  padding: 10px 12px; color: var(--ink);
+  display: flex; flex-direction: column; gap: 3px;
+}
+.q-tabs [role=tab] .t { font-weight: 700; font-size: 14.5px; }
+.q-tabs [role=tab] .h { font-size: 12.5px; color: var(--muted); }
+.q-tabs [role=tab]:hover { border-color: var(--ink); }
+.q-tabs [role=tab][aria-selected=true] { background: var(--btn); border-color: var(--btn); color: #fff; }
+.q-tabs [role=tab][aria-selected=true] .h { color: #ddd; }
+.subject { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--grid); font-size: var(--fs-small); }
+.subject .lbl { display: block; color: var(--muted); }
+.subject .name { display: block; font-weight: 700; font-size: 16px; margin: 2px 0 4px; }
+.link-btn.small { font-size: var(--fs-small); padding: 2px 0; }
+
+.q-view { position: relative; min-height: 400px; }
+.q-title { font-size: 18px; margin: 0 0 8px; }
+.q-takeaway {
+  background: var(--panel); border: 1px solid var(--panel-edge); border-radius: var(--radius);
+  padding: 10px 14px; margin: 0 0 12px; font-weight: 700; font-size: 15px; line-height: 1.45;
+}
+.q-controls { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--panel-edge); border-radius: var(--radius); overflow: hidden; }
+.seg button {
+  font: inherit; font-size: var(--fs-small); background: #fff; color: var(--ink);
+  border: none; border-right: 1px solid var(--panel-edge); padding: 7px 12px; cursor: pointer;
+}
+.seg button:last-child { border-right: none; }
+.seg button:hover { background: #f2f2f2; }
+.seg button[aria-checked=true] { background: var(--btn); color: #fff; font-weight: 700; }
+.seg button:focus-visible { outline-offset: -3px; }
+.q-dimdef { font-size: var(--fs-small); color: var(--explain); margin: 8px 0 4px; }
+.q-chart { position: relative; }
+.q-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.q-colhead { font-size: 13px; font-weight: 700; fill: var(--ink); }
+.q-legend { font-size: 13px; fill: var(--ink); }
+.q-row-bg { fill: #fafafa; }
+.q-group { font-size: 14.5px; font-weight: 700; fill: var(--ink); }
+.q-base { font-size: 12px; fill: var(--muted); }
+.q-zero { stroke: #888; stroke-width: 0.8; }
+.q-conn { stroke: #b0b0b0; stroke-width: 2; }
+.q-dot { stroke: #fff; stroke-width: 1.5; }
+.q-val { font-size: 13px; font-weight: 700; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+.q-spark { fill: none; stroke-width: 2; }
+.q-axis-title { font-size: 12px; fill: var(--muted); }
+.q-hover { font-size: 12px; fill: #333; font-weight: 700; }
+.q-legend-row { display: flex; gap: 26px; font-size: 14px; margin: 0 0 4px; }
+.q-legend-row .sw { display: inline-block; width: 22px; height: 4px; border-radius: 2px; vertical-align: middle; margin-right: 8px; }
+.q-legend-row .muted { color: var(--muted); font-size: 12.5px; }
+.q4-path { fill: none; stroke-width: 2.2; stroke-linejoin: round; opacity: 0.9; }
+.q4-pt { cursor: pointer; }
+.q4-note { font-size: 12px; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+.q4-note.strong { font-weight: 700; }
+.q4-current text { font-size: 13px; fill: var(--ink); }
+
+/* placeholder watermark: visible whenever Step 3 runs on placeholder data */
+.q-view.placeholder .watermark {
+  position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 4;
+  font-size: 64px; font-weight: 800; letter-spacing: 0.06em; color: rgba(197, 27, 27, 0.16);
+  transform: rotate(-18deg);
+}
+.placeholder-flag { color: #a11818; font-weight: 700; font-size: var(--fs-small); margin: 6px 0 0; }
+.q4-readout { font-size: 13.5px; margin: 6px 0 2px; min-height: 1.5em; }
+.q4-leader { stroke-width: 0.8; opacity: 0.8; }
