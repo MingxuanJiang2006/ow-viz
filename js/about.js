@@ -11,6 +11,9 @@ export function mountAbout(dialog, openBtn) {
       <button type="button" class="close-x" aria-label="Close About the data">×</button>
     </header>
     <div class="body">
+      <p><b>Ontario Works (OW)</b> is Ontario's last-resort income support. This tool is for social policy
+        analysts and asks whether OW caseloads behave the same way in every recession, comparing the 2008
+        recession with COVID-19 for Ontario and 15 CMAs.</p>
       <h3>Definitions</h3>
       <ul>
         <li><b>Event time k</b> = quarters since the recession began. k = 0 is <b>2008 Q4</b> for the 2008

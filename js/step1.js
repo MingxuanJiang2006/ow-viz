@@ -25,6 +25,14 @@ export async function mount(el) {
 
   // ---------------------------------------------------------------- DOM
   el.innerHTML = `
+    <aside class="intro" aria-label="About this tool">
+      <p><b>Ontario Works (OW)</b> is Ontario's last-resort income support for people in financial need.
+        This tool is for <b>social policy analysts</b>. It asks one question: <b>do OW caseloads behave the same
+        way in every recession?</b> It compares the <span class="c08">2008 recession</span> with
+        <span class="ccv">COVID-19</span> for Ontario and its 15 census metropolitan areas (CMAs):
+        first your own guess (Step 1), then the regions (Step 2), then who is on OW and why (Step 3).</p>
+      <button type="button" class="close-x" aria-label="Hide this introduction">×</button>
+    </aside>
     <h2 class="step-question" id="step1-q">${TEXT.step1.question}</h2>
     <p class="explain">${TEXT.baseline}</p>
     <div class="takeaway" hidden aria-live="polite"></div>
@@ -42,6 +50,16 @@ export async function mount(el) {
     <p class="visually-hidden" aria-live="polite" id="s1-live"></p>`;
 
   const $ = (sel) => el.querySelector(sel);
+
+  // intro: dismissible, remembered for this browser (storage may be unavailable)
+  const intro = $(".intro");
+  try { if (localStorage.getItem("ow-intro-hidden") === "1") intro.hidden = true; } catch {}
+  intro.querySelector(".close-x").addEventListener("click", () => {
+    intro.hidden = true;
+    try { localStorage.setItem("ow-intro-hidden", "1"); } catch {}
+    $("#step1-q").setAttribute("tabindex", "-1");
+    $("#step1-q").focus();
+  });
   const question = $("#step1-q");
   const banner = $(".takeaway");
   const btnCheck = $("#s1-check"), btnReveal = $("#s1-reveal");

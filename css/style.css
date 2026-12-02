@@ -156,6 +156,17 @@ main {
   font-size: var(--fs-small); color: var(--muted); margin: 6px 0 0;
 }
 
+/* intro above Step 1: what OW is, who the tool is for, the question */
+.intro {
+  display: flex; align-items: flex-start; gap: 12px;
+  border-left: 4px solid var(--ink); background: var(--panel);
+  padding: 10px 8px 10px 16px; margin: 0 0 18px;
+}
+.intro p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink); max-width: 1020px; }
+.intro .c08 { color: var(--c2008); font-weight: 700; }
+.intro .ccv { color: var(--covid); font-weight: 700; }
+.intro .close-x { flex: none; margin-left: auto; }
+
 /* takeaway banner (fig1c) */
 .takeaway {
   background: var(--panel); border: 1px solid var(--panel-edge);
