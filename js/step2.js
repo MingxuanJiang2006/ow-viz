@@ -22,9 +22,11 @@ export async function mount(el) {
         </select>
       </label>
     </div>
-    <div id="s2-maps"></div>
     <div id="s2-slider"></div>
-    <div id="s2-trend"></div>
+    <div class="s2-grid">
+      <div id="s2-maps"></div>
+      <div id="s2-trend"></div>
+    </div>
     <div class="btn-row">
       <span class="spacer"></span>
       <button type="button" class="btn" id="s2-next">Continue to who and why →</button>
@@ -41,7 +43,7 @@ export async function mount(el) {
     window.scrollTo({ top: 0 });
   });
 
-  await mountTwinMaps(el.querySelector("#s2-maps"), { compact: false, legend: true });
+  await mountTwinMaps(el.querySelector("#s2-maps"), { compact: true, legend: true });
   mountSlider(el.querySelector("#s2-slider"));
   await mountTrendChart(el.querySelector("#s2-trend"));
 }

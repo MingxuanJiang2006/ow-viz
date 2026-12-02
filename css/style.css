@@ -50,7 +50,10 @@
 
   --page-max: 1200px;
   --gutter: 32px;
+  --header-h: 96px;      /* set from JS (main.js) */
 }
+/* Steps 2 and 3 use a wider page so the maps and the trend chart fit side by side */
+body[data-step="2"], body[data-step="3"] { --page-max: 1376px; }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -298,12 +301,12 @@ dialog.about .swatches span { width: 18px; height: 12px; border: 0.5px solid #77
 .inset-frame { fill: #fff; stroke: #7a7a7a; stroke-width: 1; }
 .inset-title { font-size: 10.5px; fill: var(--muted); }
 .inset-label { font-size: 12px; fill: var(--ink); }
-.map-panel.compact .map-label { font-size: 15.5px; stroke-width: 4px; }
+.map-panel.compact .map-label { font-size: 16.5px; stroke-width: 4px; }
 .map-panel.compact .inset-title { display: none; }
 .map-panel.compact .inset-label { font-size: 15px; }
 .map-panel.compact .map-title { font-size: 15px; }
 .map-panel.compact .map-selected { stroke-width: 4.5; }
-.twin-maps-wrap.compact .twin-maps { max-width: 760px; }
+.twin-maps-wrap.compact .twin-maps { max-width: 700px; }
 .twin-maps-wrap.compact .map-legend { max-width: 620px; margin-top: 8px; }
 
 .map-tip {
@@ -330,7 +333,14 @@ dialog.about .swatches span { width: 18px; height: 12px; border: 0.5px solid #77
 .map-legend .count { font-size: 10.5px; fill: var(--muted); }
 
 /* ---------------------------------------------------------------- slider */
-.k-slider { margin: 22px auto 0; max-width: 1040px; }
+.k-slider {
+  position: sticky; top: var(--header-h); z-index: 15;
+  margin: 10px auto 12px; max-width: 1100px;
+  padding: 8px 0 2px; background: var(--surface);
+  /* full-bleed white strip so content scrolling underneath is hidden */
+  box-shadow: 0 0 0 100vmax var(--surface), 0 1px 0 100vmax var(--grid);
+  clip-path: inset(0 -100vmax -1px);
+}
 .k-readout {
   display: flex; justify-content: space-between; align-items: baseline;
   padding-left: 58px; margin-bottom: 4px; font-size: 16px;
@@ -371,7 +381,7 @@ dialog.about .swatches span { width: 18px; height: 12px; border: 0.5px solid #77
 .k-track input[type=range]:focus-visible { outline: none; }
 .k-track input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--focus); }
 .k-track input[type=range]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--focus); }
-.k-ticks { position: relative; height: 26px; margin: 4px 12px 0; }
+.k-ticks { position: relative; height: 24px; margin: 3px 12px 0; }
 .k-ticks .tick {
   position: absolute; left: calc(var(--p) * 100%); top: 0;
   width: 1px; height: 5px; background: #777;
@@ -385,16 +395,27 @@ dialog.about .swatches span { width: 18px; height: 12px; border: 0.5px solid #77
 
 /* ---------------------------------------------------------------- trend panel */
 .trend-panel { margin-top: 18px; }
+
+/* ---------------------------------------------------------------- step 2 grid: maps | trend */
+@media (min-width: 1240px) {
+  .s2-grid {
+    display: grid; grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
+    gap: 32px; align-items: start;
+  }
+  .s2-grid .twin-maps-wrap.compact .twin-maps { max-width: none; }
+  .s2-grid .trend-panel { margin-top: 0; }
+  .s2-grid .trend-empty { min-height: 420px; }
+}
 .trend-empty {
   border: 1.5px dashed var(--rule); border-radius: 10px;
   min-height: 240px; display: grid; place-items: center;
   font-size: 18px; color: #777;
 }
-.trend-head { display: flex; align-items: baseline; justify-content: space-between; margin: 6px 0 2px; }
+.trend-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 6px 0 2px; }
 .trend-head h3 { font-size: 16px; margin: 0; }
 .trend-head .close {
   font: inherit; font-size: var(--fs-small); color: var(--muted);
-  background: none; border: none; cursor: pointer; padding: 4px 6px;
+  background: none; border: none; cursor: pointer; padding: 4px 6px; white-space: nowrap;
 }
 .trend-head .close:hover { color: var(--ink); }
 .trend-note { font-size: var(--fs-small); color: var(--muted); margin: 0 0 4px; }
@@ -407,7 +428,7 @@ dialog.about .swatches span { width: 18px; height: 12px; border: 0.5px solid #77
 
 /* ---------------------------------------------------------------- step 3 */
 .s3-main { display: grid; grid-template-columns: 230px 1fr; gap: 28px; margin-top: 22px; align-items: start; }
-.s3-side { position: sticky; top: 110px; }
+.s3-side { position: sticky; top: calc(var(--header-h) + var(--slider-h, 80px) + 14px); }
 .q-tabs { display: flex; flex-direction: column; gap: 8px; }
 .q-tabs [role=tab] {
   font: inherit; text-align: left; cursor: pointer;

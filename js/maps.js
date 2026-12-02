@@ -78,7 +78,7 @@ export async function mountTwinMaps(el, { compact = false, legend = true } = {})
       const a = P([f.properties.lx, f.properties.ly]);
       const t = P([f.properties.lx + dx * 1e3, f.properties.ly + dy * 1e3]);
       const lines = [].concat((compact ? MAP_LABEL_COMPACT : MAP_LABEL)[code]);
-      const fs = compact ? 15.5 : 12.5, lh = fs * 0.98;
+      const fs = compact ? 16.5 : 12.5, lh = fs * 0.98;
       // leader: from the anchor to the near edge of the label block, shortened 2 px at the label
       const ang = Math.atan2(t[1] - a[1], t[0] - a[0]);
       const len = Math.hypot(t[0] - a[0], t[1] - a[1]) - 4;

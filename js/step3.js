@@ -20,8 +20,8 @@ export async function mount(el) {
     <h2 class="step-question" id="step3-q">Step 3 · Who is on Ontario Works, and does it track unemployment?</h2>
     <p class="explain">The maps and slider are shared with Step 2. Click a CMA to focus the analysis on it;
       with none selected, the views show Ontario as a whole.</p>
-    <div id="s3-maps"></div>
     <div id="s3-slider"></div>
+    <div id="s3-maps"></div>
     <div class="s3-main">
       <div class="s3-side">
         <div class="q-tabs" role="tablist" aria-orientation="vertical" aria-label="Analysis">

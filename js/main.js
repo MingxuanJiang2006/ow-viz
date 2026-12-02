@@ -16,6 +16,11 @@ const navButtons = [...document.querySelectorAll(".step-nav button")];
 
 mountAbout(document.getElementById("about"), document.getElementById("about-open"));
 
+// --header-h: the sticky header's height, so the sticky slider can sit just under it
+const header = document.querySelector(".site-header");
+new ResizeObserver(() => document.documentElement.style.setProperty("--header-h", `${header.offsetHeight}px`))
+  .observe(header);
+
 navButtons.forEach((b) =>
   b.addEventListener("click", () => {
     store.set({ step: +b.dataset.step });
@@ -25,6 +30,7 @@ navButtons.forEach((b) =>
 );
 
 async function show(step) {
+  document.body.dataset.step = step;   // Steps 2 and 3 use a wider page (see style.css)
   for (const n of [1, 2, 3]) document.getElementById(`step${n}`).hidden = n !== step;
   navButtons.forEach((b) => {
     if (+b.dataset.step === step) b.setAttribute("aria-current", "step");

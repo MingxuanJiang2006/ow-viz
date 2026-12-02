@@ -14,11 +14,13 @@ import {
 import { loadCore } from "./data.js";
 import { store } from "./state.js";
 
-const W = 1136, H = 330;
-const M = { top: 34, right: 150, bottom: 52, left: 80 };
+// The chart is drawn at its real pixel width (no viewBox scaling), so text stays the same size
+// whether it sits beside the maps (~560 px) or below them (full width). W, H and M follow the width.
 const X_MAX = K_MAX + 0.9;   // room so both (offset) dots at +20 sit inside the plot
 
 export async function mountTrendChart(el) {
+  let W = 0, H = 330;
+  const M = { top: 34, right: 150, bottom: 52, left: 80 };
   const data = await loadCore();
   el.classList.add("trend-panel");
   el.innerHTML = `
@@ -37,13 +39,12 @@ export async function mountTrendChart(el) {
   const title = el.querySelector("h3");
   el.querySelector(".close").addEventListener("click", () => store.set({ selectedCMA: null }));
 
-  const x = d3.scaleLinear([K_MIN, X_MAX], [M.left, W - M.right]);
-  const y = d3.scaleLinear().range([H - M.bottom, M.top]);
+  const x = d3.scaleLinear().domain([K_MIN, X_MAX]);
+  const y = d3.scaleLinear();
   const lineS = d3.line().x((d) => x(d.k)).y((d) => y(d.smooth));
   const lineR = d3.line().x((d) => x(d.k)).y((d) => y(d.raw));
 
-  const svg = d3.select(el.querySelector(".trend-chart")).append("svg")
-    .attr("viewBox", `0 0 ${W} ${H}`).attr("role", "img");
+  const svg = d3.select(el.querySelector(".trend-chart")).append("svg").attr("role", "img");
   const gGrid = svg.append("g");
   const gBands = svg.append("g");
   const gAxes = svg.append("g");
@@ -57,20 +58,33 @@ export async function mountTrendChart(el) {
   const hBox = hover.append("g").attr("class", "hover-box");
   const hRect = hBox.append("rect").attr("rx", 4);
   const hText = hBox.append("text");
-  const surface = svg.append("rect").attr("fill", "transparent").style("cursor", "pointer")
-    .attr("x", M.left).attr("y", M.top).attr("width", W - M.right - M.left).attr("height", H - M.top - M.bottom);
+  const surface = svg.append("rect").attr("fill", "transparent").style("cursor", "pointer");
+  const xTitle = svg.append("text").attr("class", "axis-title").attr("text-anchor", "middle");
+  const yTitle = svg.append("text").attr("class", "axis-title").attr("text-anchor", "middle")
+    .text("% change from baseline");
 
-  // static pieces
-  for (const c of CRISIS_KEYS) {
-    const cr = CRISES[c];
-    gBands.append("rect").attr("x", x(cr.band[0])).attr("width", x(cr.band[1]) - x(cr.band[0]))
+  /** Size everything to the panel's width. Returns false when nothing changed (or hidden). */
+  function layout() {
+    const w = Math.floor(el.clientWidth);
+    if (!w || w === W) return false;
+    W = w;
+    const narrow = W < 800;
+    H = narrow ? 380 : 330;
+    M.right = narrow ? 122 : 150;
+    M.left = narrow ? 70 : 80;
+    x.range([M.left, W - M.right]);
+    y.range([H - M.bottom, M.top]);
+    svg.attr("viewBox", `0 0 ${W} ${H}`).attr("width", W).attr("height", H);
+    surface.attr("x", M.left).attr("y", M.top).attr("width", W - M.right - M.left).attr("height", H - M.top - M.bottom);
+    gBands.selectAll("rect").data(CRISIS_KEYS).join("rect")
+      .attr("x", (c) => x(CRISES[c].band[0])).attr("width", (c) => x(CRISES[c].band[1]) - x(CRISES[c].band[0]))
       .attr("y", M.top).attr("height", H - M.top - M.bottom)
-      .attr("fill", cr.bandColor).attr("opacity", cr.bandOpacity);
+      .attr("fill", (c) => CRISES[c].bandColor).attr("opacity", (c) => CRISES[c].bandOpacity);
+    xTitle.attr("x", (M.left + W - M.right) / 2).attr("y", H - 10)
+      .text(narrow ? "Quarters since recession began (0 = 2008 Q4 / 2020 Q1)" : TEXT.xAxisShort);
+    yTitle.attr("transform", `translate(18,${(M.top + H - M.bottom) / 2}) rotate(-90)`);
+    return true;
   }
-  svg.append("text").attr("class", "axis-title").attr("text-anchor", "middle")
-    .attr("x", (M.left + W - M.right) / 2).attr("y", H - 10).text(TEXT.xAxisShort);
-  svg.append("text").attr("class", "axis-title").attr("text-anchor", "middle")
-    .attr("transform", `translate(20,${(M.top + H - M.bottom) / 2}) rotate(-90)`).text("% change from baseline");
 
   let code = null, series = null;
 
@@ -79,7 +93,7 @@ export async function mountTrendChart(el) {
     const all = CRISIS_KEYS.flatMap((c) => series[c].flatMap((d) => [d.raw, d.smooth]));
     const lo = d3.min(all), hi = d3.max(all);
     y.domain([Math.floor(Math.min(lo, 0) / 10) * 10 - 10, Math.ceil(hi / 10) * 10 + 8]);
-    title.textContent = `${SHORT[code]} CMA — % change in OW caseload from its own baseline`;
+    title.textContent = `${SHORT[code]} CMA: OW caseload, % change from baseline`;
 
     const ticks = y.ticks(6);
     gGrid.selectAll("line").data(ticks).join("line").attr("class", "gridline")
@@ -117,7 +131,7 @@ export async function mountTrendChart(el) {
   function drawK(k, animate) {
     const t = svg.transition().duration(animate ? motion(220) : 0).ease(d3.easeCubicOut);
     kLine.transition(t).attr("x1", x(k)).attr("x2", x(k)).attr("y1", M.top - 4).attr("y2", H - M.bottom);
-    kText.text(`Selected quarter (Q${kLabel(k)})`)
+    kText.text(`Selected quarter: ${kLabel(k)}`)
       .attr("text-anchor", k > 0 ? "end" : "start").transition(t)
       .attr("x", x(k) + (k > 0 ? -5 : 5)).attr("y", M.top - 10);
 
@@ -187,6 +201,7 @@ export async function mountTrendChart(el) {
     empty.hidden = !!sel;
     body.hidden = !sel;
     if (!sel) { code = null; return; }
+    if (!W) layout();
     const newCMA = sel !== code;
     if (newCMA) { code = sel; drawCMA(); }
     if (newCMA || changed?.has("k")) drawK(st.k, !newCMA);
@@ -194,5 +209,9 @@ export async function mountTrendChart(el) {
   store.subscribe((st, changed) => {
     if (changed.has("selectedCMA") || changed.has("k")) update(st, changed);
   });
+  // redraw at the new width when the panel is resized (window resize, step shown, layout switch)
+  new ResizeObserver(() => {
+    if (layout() && code) { drawCMA(); drawK(store.get().k, false); }
+  }).observe(el);
   update(store.get(), null);
 }

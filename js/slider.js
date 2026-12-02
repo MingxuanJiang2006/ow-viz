@@ -41,6 +41,11 @@ export function mountSlider(el, { compact = false } = {}) {
       </div>
     </div>`;
 
+  // the slider is sticky; publish its height so other sticky pieces (Step 3 side bar) sit below it
+  const host = el.closest(".step") || document.documentElement;
+  new ResizeObserver(() => { if (el.offsetHeight) host.style.setProperty("--slider-h", `${el.offsetHeight}px`); })
+    .observe(el);
+
   const input = el.querySelector("input");
   const play = el.querySelector(".play");
   const icon = el.querySelector(".icon");
