@@ -11,7 +11,7 @@ import {
 import { loadCore } from "./data.js";
 import { store } from "./state.js";
 
-const W = 1136, H = 470;
+const W = 1136, H = 420;
 const M = { top: 22, right: 118, bottom: 58, left: 80 };
 const Y_DOMAIN = [-40, 50];          // same range in 1a, 1b and 1c
 const REVEAL_MS = 1500;
@@ -35,7 +35,7 @@ export async function mount(el) {
     </aside>
     <h2 class="step-question" id="step1-q">${TEXT.step1.question}</h2>
     <p class="explain">${TEXT.baseline}</p>
-    <div class="takeaway" hidden aria-live="polite"></div>
+    <div class="takeaway pending" aria-live="polite"></div>
     <div class="chart" id="s1-chart"></div>
     <p class="caption">${TEXT.lineCaption}</p>
     <div class="btn-row">
@@ -200,7 +200,7 @@ export async function mount(el) {
     const mk = maxK();
     const ready = mk >= GUESS_MIN_K;
     btnCheck.disabled = !ready;
-    prompt.attr("opacity", guess.size > 1 ? 0 : 1);
+    prompt.attr("opacity", guess.size > 1 || revealed ? 0 : 1);
     hint.textContent = revealed ? "" :
       guess.size <= 1 ? `Draw to at least quarter ${kLabel(GUESS_MIN_K)} to check your guess.` :
       ready ? `Your guess reaches quarter ${kLabel(mk)}.` :
@@ -211,7 +211,7 @@ export async function mount(el) {
     revealed = false;
     guess = new Map([[COVID_GUESS_START, startV]]);
     question.textContent = TEXT.step1.question;
-    banner.hidden = true;
+    showPending();
     zone.attr("display", null);
     surface.attr("display", null);
     hoverSurface.attr("display", "none");
@@ -270,6 +270,16 @@ export async function mount(el) {
   });
 
   // ---------------------------------------------------------------- reveal
+  // The takeaway banner's space is reserved from the start (CSS min-height), so the chart never moves:
+  // before the reveal it holds a short note saying the result will appear there.
+  function showPending() {
+    banner.classList.add("pending");
+    banner.style.transition = "none";
+    banner.style.opacity = 1;
+    banner.innerHTML = `<span>Your result will appear here. Draw your guess in the grey area, then press
+      <b>Check my guess</b>, or press <b>Reveal the result</b> to skip drawing.</span>`;
+  }
+
   function reveal({ withGuess }) {
     revealed = true;
     if (!withGuess) guess = new Map([[COVID_GUESS_START, startV]]);
@@ -281,7 +291,7 @@ export async function mount(el) {
     btnCheck.hidden = true; btnReveal.hidden = true;
     render();
 
-    // banner: inserted now (chart shifts once), text fades in after the line has drawn
+    // banner: its space is already reserved; the text fades in after the line has drawn
     const kMin = d3.least(scv.filter((d) => d.k >= 0), (d) => d.smooth).k;
     const vMin = at(scv, kMin).smooth, vEnd = at(scv, K_MAX).smooth;
     banner.innerHTML =
@@ -289,7 +299,8 @@ export async function mount(el) {
       `then rose to ${signed(vEnd)}% by ${calendarLabel("covid", K_MAX)}` +
       `<span class="sub">(values from the thick, smoothed line).</span>` +
       `<span class="compare">${compareText(withGuess)}</span>`;
-    banner.hidden = false;
+    banner.classList.remove("pending");
+    banner.style.transition = "none";
     banner.style.opacity = 0;
 
     clipRect.interrupt().transition().duration(motion(REVEAL_MS)).ease(d3.easeLinear)

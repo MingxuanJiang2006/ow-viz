@@ -173,7 +173,14 @@ main {
   border-radius: var(--radius);
   padding: 12px 18px; margin: 4px 0 10px;
   font-size: 16px; font-weight: 700; line-height: 1.45;
+  min-height: 98px;   /* reserved: Step 1's chart must not move when the result appears */
 }
+.takeaway.pending {
+  background: transparent; border-style: dashed; color: var(--muted);
+  font-weight: 400; font-size: var(--fs-small);
+  display: flex; align-items: center;
+}
+.takeaway.pending b { color: var(--explain); }
 .takeaway .sub { display: block; }
 .takeaway .compare {
   display: block; margin-top: 6px;
