@@ -141,6 +141,8 @@ export const LABEL_OFFSETS = {
   "550": [-55, 69, "end"], "555": [0, -45, "middle"], "559": [0, 42, "middle"],
   "568": [12, 48, "start"],
 };
+/** Compact maps (Steps 2–3) use larger text, so Peterborough's label shifts right, clear of Barrie */
+export const LABEL_OFFSETS_COMPACT = { ...LABEL_OFFSETS, "529": [14, 45, "start"] };
 /** Southern Ontario extent in EPSG:3347 metres [minx, maxx, miny, maxy] */
 export const MAP_EXTENT = [6905e3, 7545e3, 655e3, 1250e3];
 

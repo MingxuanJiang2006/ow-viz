@@ -11,7 +11,7 @@
 // ==========================================================================
 import * as d3 from "https://cdn.jsdelivr.net/npm/d3@7.9.0/+esm";
 import {
-  CRISES, CRISIS_KEYS, PROVINCE, NORTH, MAP_LABEL, MAP_LABEL_COMPACT, SHORT, LABEL_OFFSETS, MAP_EXTENT,
+  CRISES, CRISIS_KEYS, PROVINCE, NORTH, MAP_LABEL, MAP_LABEL_COMPACT, SHORT, LABEL_OFFSETS, LABEL_OFFSETS_COMPACT, MAP_EXTENT,
   MAP_COLORS, BREAK_LABELS, CLASS_LABELS, mapClass, mapColor, signed, kLabel, calendarLabel,
 } from "./config.js";
 import { loadCore, loadGeo } from "./data.js";
@@ -74,7 +74,7 @@ export async function mountTwinMaps(el, { compact = false, legend = true } = {})
     const labels = root.append("g");
     for (const f of south) {
       const code = f.properties.cma_code;
-      const [dx, dy, anchor] = LABEL_OFFSETS[code];
+      const [dx, dy, anchor] = (compact ? LABEL_OFFSETS_COMPACT : LABEL_OFFSETS)[code];
       const a = P([f.properties.lx, f.properties.ly]);
       const t = P([f.properties.lx + dx * 1e3, f.properties.ly + dy * 1e3]);
       const lines = [].concat((compact ? MAP_LABEL_COMPACT : MAP_LABEL)[code]);
