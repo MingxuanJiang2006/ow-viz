@@ -108,8 +108,8 @@ export async function mount(el) {
     for (const c of CRISIS_KEYS) {
       const P = pts[c], at = (k) => P.find((d) => d.k === k);
       note(at(0), `recession starts (${calendarLabel(c, 0)})`, c, true);
-      note(at(Q4_K_MIN), `Q${kLabel(Q4_K_MIN)}`, c);
-      note(at(K_MAX), `Q${kLabel(K_MAX)}`, c);
+      note(at(Q4_K_MIN), `quarter ${kLabel(Q4_K_MIN)}`, c);
+      note(at(K_MAX), `quarter ${kLabel(K_MAX)}`, c);
     }
     resolveNotes();
   }
@@ -120,39 +120,74 @@ export async function mount(el) {
       .attr("data-x", x(d.u)).attr("data-y", y(d.v)).text(text);
   }
   /**
-   * Place each note at the nearest free spot around its dot: first right next to it, then farther out
-   * (with a short leader line). "Recession starts" notes are placed first. A spot is free if it touches
-   * no other note, no other dot and stays inside the plot.
+   * Collision-aware placement. Each note goes to the nearest free spot around its dot, trying rings of
+   * growing radius in 16 directions; beyond the first ring a leader line joins the dot to the note.
+   * A spot is free when the note's box (plus padding) holds no other note, no dot, no sampled point
+   * of either path or of an arrowhead, and stays inside the plot. "Recession starts" notes go first.
+   * If no spot is free (very crowded CMAs), the spot with the fewest hits wins.
    */
   function resolveNotes() {
     const placed = [];
-    const dots = gPts.selectAll("circle").nodes().map((n) => [+n.getAttribute("cx"), +n.getAttribute("cy")]);
-    const dirs = [[1, -1], [1, 1], [-1, -1], [-1, 1], [0, -1], [0, 1], [1, 0], [-1, 0]];
+    // obstacles: [x, y, radius]
+    const obst = gPts.selectAll("circle").nodes().map((n) => [+n.getAttribute("cx"), +n.getAttribute("cy"), +n.getAttribute("r") + 1.5]);
+    for (const c of CRISIS_KEYS) {
+      const P = pts[c].map((d) => [x(d.u), y(d.v)]);
+      for (let i = 0; i < P.length - 1; i++) {
+        const [a, b] = [P[i], P[i + 1]], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        for (let s = 0; s <= len; s += 3) obst.push([a[0] + ((b[0] - a[0]) * s) / len, a[1] + ((b[1] - a[1]) * s) / len, 1.5]);
+        if (len >= 16) obst.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 5]);   // arrowhead
+      }
+    }
     const spots = [];
-    for (const r of [11, 30, 50, 72, 96]) {
-      for (const [ux, uy] of dirs) spots.push([ux * r, uy * r + (uy >= 0 ? 4 : 0), ux > 0 ? "start" : ux < 0 ? "end" : "middle", r]);
+    for (const r of [10, 18, 28, 40, 54, 70, 88, 110, 135]) {
+      for (let j = 0; j < 16; j++) {
+        const ang = (j * Math.PI) / 8 - Math.PI / 4;   // start up-right, go clockwise
+        const ux = Math.cos(ang), uy = Math.sin(ang);
+        const anchor = ux > 0.3 ? "start" : ux < -0.3 ? "end" : "middle";
+        spots.push([ux * r, uy * r + (uy > 0.3 ? 9 : uy < -0.3 ? -2 : 4), anchor, r]);
+      }
     }
     const nodes = gNotes.selectAll("text").nodes()
       .sort((m, n) => n.classList.contains("strong") - m.classList.contains("strong"));
     for (const node of nodes) {
       const t = d3.select(node), px = +t.attr("data-x"), py = +t.attr("data-y");
-      let best = null, bestSpot = null;
+      let best = null, bestScore = Infinity;
       for (const sp of spots) {
-        const [dx, dy, anchor] = sp;
+        const [dx, dy, anchor, r] = sp;
         t.attr("x", px + dx).attr("y", py + dy).attr("text-anchor", anchor);
-        const b = node.getBBox();
-        const hitsNote = placed.some((p) => b.x < p.x + p.width + 2 && b.x + b.width + 2 > p.x && b.y < p.y + p.height && b.y + b.height > p.y);
-        const hitsDot = dots.some(([cx, cy]) => !(cx === px && cy === py) && cx > b.x - 4 && cx < b.x + b.width + 4 && cy > b.y - 4 && cy < b.y + b.height + 4);
-        const inside = b.x > M.left + 2 && b.x + b.width < W - M.right && b.y > M.top - 4 && b.y + b.height < H - M.bottom - 2;
-        if (!hitsNote && !hitsDot && inside) { best = b; bestSpot = sp; break; }
+        const b = node.getBBox(), pad = 3;
+        const inside = b.x > M.left + 2 && b.x + b.width < W - M.right - 2 && b.y > M.top - 4 && b.y + b.height < H - M.bottom - 2;
+        if (!inside) continue;
+        let hits = placed.filter((p) => b.x - pad < p.x + p.width && b.x + b.width + pad > p.x &&
+          b.y - pad < p.y + p.height && b.y + b.height + pad > p.y).length * 10;
+        // its leader must not cross a placed note
+        if (r > 10) {
+          const [lx, ly] = [Math.max(b.x, Math.min(px, b.x + b.width)), Math.max(b.y, Math.min(py, b.y + b.height))];
+          for (let f = 0.05; f < 1; f += 0.05) {
+            const qx = px + (lx - px) * f, qy = py + (ly - py) * f;
+            if (placed.some((p) => qx > p.x - 1 && qx < p.x + p.width + 1 && qy > p.y - 1 && qy < p.y + p.height + 1)) { hits += 10; break; }
+          }
+        }
+        for (const [ox, oy, or] of obst) {
+          if (Math.abs(ox - px) < 0.5 && Math.abs(oy - py) < 0.5) continue;   // its own dot
+          if (ox > b.x - pad - or && ox < b.x + b.width + pad + or && oy > b.y - pad - or && oy < b.y + b.height + pad + or) hits++;
+        }
+        const score = hits * 1000 + r;
+        if (score < bestScore) { bestScore = score; best = { sp, b: { x: b.x, y: b.y, width: b.width, height: b.height } }; }
+        if (hits === 0) break;
       }
-      if (!best) { t.attr("x", px + 11).attr("y", py - 11).attr("text-anchor", "start"); best = node.getBBox(); }
-      placed.push(best);
-      if (bestSpot && bestSpot[3] > 11) {   // leader from the dot to the label
-        const lx = Math.max(best.x, Math.min(px, best.x + best.width));
-        const ly = Math.max(best.y, Math.min(py, best.y + best.height));
+      if (!best) { best = { sp: [11, -11, "start", 10] }; }
+      const [dx, dy, anchor, r] = best.sp;
+      t.attr("x", px + dx).attr("y", py + dy).attr("text-anchor", anchor);
+      const b = node.getBBox();
+      placed.push(b);
+      if (r > 10) {   // leader from the edge of the dot to the nearest point of the note
+        const lx = Math.max(b.x, Math.min(px, b.x + b.width));
+        const ly = Math.max(b.y, Math.min(py, b.y + b.height));
+        const d = Math.hypot(lx - px, ly - py) || 1;
+        for (let f = 0.1; f < 1; f += 0.1) obst.push([px + (lx - px) * f, py + (ly - py) * f, 1.5]);   // later notes avoid it
         gNotes.insert("line", ":first-child").attr("class", "q4-leader").attr("stroke", t.attr("fill"))
-          .attr("x1", px).attr("y1", py).attr("x2", lx).attr("y2", ly);
+          .attr("x1", px + ((lx - px) * 5) / d).attr("y1", py + ((ly - py) * 5) / d).attr("x2", lx).attr("y2", ly);
       }
     }
   }
@@ -181,7 +216,7 @@ export async function mount(el) {
     // readout for the slider quarter, above the plot so it never covers data
     readout.innerHTML = k < Q4_K_MIN
       ? `<b>Quarter ${kLabel(k)}</b> is before this chart starts (quarter ${kLabel(Q4_K_MIN)}); move the slider right.`
-      : `<b>Selected quarter ${kLabel(k)}</b> (large dots): ` + cur.map((d) =>
+      : `<b>Selected quarter: ${kLabel(k)}</b> (large dots): ` + cur.map((d) =>
           `<span style="color:${CRISES[d.c].color}"><b>${CRISES[d.c].label}</b> ${num(d.u, 1)}% unemployed, ` +
           `caseload ${signed(d.v, 1)}%</span>`).join(" · ");
 

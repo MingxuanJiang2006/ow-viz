@@ -348,7 +348,7 @@ dialog.about .swatches span { width: 18px; height: 12px; border: 0.5px solid #77
 .k-slider {
   position: sticky; top: var(--header-h); z-index: 15;
   margin: 10px auto 12px; max-width: 1100px;
-  padding: 8px 0 2px; background: var(--surface);
+  padding: 8px 0 6px; background: var(--surface);
   /* full-bleed white strip so content scrolling underneath is hidden */
   box-shadow: 0 0 0 100vmax var(--surface), 0 1px 0 100vmax var(--grid);
   clip-path: inset(0 -100vmax -1px);
@@ -393,7 +393,7 @@ dialog.about .swatches span { width: 18px; height: 12px; border: 0.5px solid #77
 .k-track input[type=range]:focus-visible { outline: none; }
 .k-track input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--focus); }
 .k-track input[type=range]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--focus); }
-.k-ticks { position: relative; height: 24px; margin: 3px 12px 0; }
+.k-ticks { position: relative; height: 28px; margin: 3px 12px 0; }
 .k-ticks .tick {
   position: absolute; left: calc(var(--p) * 100%); top: 0;
   width: 1px; height: 5px; background: #777;

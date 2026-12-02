@@ -16,8 +16,9 @@ export function mountAbout(dialog, openBtn) {
         recession with COVID-19 for Ontario and 15 CMAs.</p>
       <h3>Definitions</h3>
       <ul>
-        <li><b>Event time k</b> = quarters since the recession began. k = 0 is <b>2008 Q4</b> for the 2008
-          recession and <b>2020 Q1</b> for COVID-19. All charts and the slider cover k = −16 to +20
+        <li><b>Event time</b> = quarters since the recession began, written as a signed number: “quarter +7” is seven
+          quarters after the start, “quarter −4” four quarters before it. Quarter 0 is <b>2008 Q4</b> for the 2008
+          recession and <b>2020 Q1</b> for COVID-19. All charts and the slider cover quarters −16 to +20
           (2004 Q4–2013 Q4 and 2016 Q1–2025 Q1).</li>
         <li><b>Value</b> = % change in the Ontario Works (OW) caseload from a <b>baseline</b>: the mean of
           the four quarters of 2007 (2008 recession) or of 2019 (COVID-19). Each CMA, and the province,
