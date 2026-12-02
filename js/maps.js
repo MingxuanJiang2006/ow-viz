@@ -12,7 +12,7 @@
 import * as d3 from "https://cdn.jsdelivr.net/npm/d3@7.9.0/+esm";
 import {
   CRISES, CRISIS_KEYS, PROVINCE, NORTH, MAP_LABEL, MAP_LABEL_COMPACT, SHORT, LABEL_OFFSETS, MAP_EXTENT,
-  MAP_COLORS, BREAK_LABELS, mapClass, mapColor, signed, kLabel, calendarLabel,
+  MAP_COLORS, BREAK_LABELS, CLASS_LABELS, mapClass, mapColor, signed, kLabel, calendarLabel,
 } from "./config.js";
 import { loadCore, loadGeo } from "./data.js";
 import { store } from "./state.js";
@@ -202,12 +202,16 @@ export async function mountTwinMaps(el, { compact = false, legend = true } = {})
 
   // ---------------------------------------------------------------- legend
   function buildLegend(node) {
-    const LW = 760, sw = LW / MAP_COLORS.length, top = 18;
+    const LW = 760, sw = LW / MAP_COLORS.length, top = 44;
     const root = d3.select(node);
     root.append("p").attr("class", "legend-title")
       .text("Colour: % change in OW caseload from baseline at the slider quarter (smoothed; one scale for both maps)");
-    const svg = root.append("svg").attr("viewBox", `0 -4 ${LW} 78`)
+    const svg = root.append("svg").attr("viewBox", `0 -2 ${LW} ${top + 64}`)
       .attr("role", "group").attr("aria-label", "Colour legend. Hover a colour to highlight its CMAs on both maps.");
+    // header for the count row, so "3 · 0" reads as "3 CMAs in 2008, 0 in COVID-19"
+    svg.append("text").attr("class", "count-head").attr("x", LW / 2).attr("y", 12).attr("text-anchor", "middle")
+      .html(`Number of CMAs in each colour: <tspan class="t2008" font-weight="700">2008</tspan> · ` +
+        `<tspan class="tcovid" font-weight="700">COVID-19</tspan>`);
     const counts = svg.append("g");
     svg.selectAll("rect.swatch").data(MAP_COLORS).join("rect").attr("class", "swatch")
       .attr("x", (d, i) => i * sw).attr("y", top).attr("width", sw).attr("height", 18).attr("fill", (d) => d)
@@ -218,12 +222,12 @@ export async function mountTwinMaps(el, { compact = false, legend = true } = {})
       svg.append("line").attr("x1", x).attr("x2", x).attr("y1", top + 18).attr("y2", top + 24)
         .attr("stroke", "#555").attr("stroke-width", 0.8);
       svg.append("text").attr("class", "tick-text").attr("text-anchor", "middle")
-        .attr("x", x).attr("y", top + 37).text(lab);
+        .attr("x", x).attr("y", top + 38).text(lab);
     });
-    svg.append("text").attr("class", "end-text").attr("x", 0).attr("y", top + 57).text("← below baseline");
-    svg.append("text").attr("class", "end-text").attr("x", LW).attr("y", top + 57)
+    svg.append("text").attr("class", "end-text").attr("x", 0).attr("y", top + 58).text("← below baseline");
+    svg.append("text").attr("class", "end-text").attr("x", LW).attr("y", top + 58)
       .attr("text-anchor", "end").text("above baseline →");
-    svg.append("text").attr("class", "note-text").attr("x", LW / 2).attr("y", top + 57).attr("text-anchor", "middle")
+    svg.append("text").attr("class", "note-text").attr("x", LW / 2).attr("y", top + 58).attr("text-anchor", "middle")
       .text("Each class includes its lower bound (e.g. exactly +5% is light orange).");
 
     // per-class CMA counts above each swatch: "2008 · COVID-19"
@@ -231,12 +235,13 @@ export async function mountTwinMaps(el, { compact = false, legend = true } = {})
       const n = (crisis) => d3.rollup(data.cmas, (v) => v.length, (c) => mapClass(data.value(c.code, crisis, k)));
       const a = n("2008"), b = n("covid");
       counts.selectAll("text").data(MAP_COLORS).join("text").attr("class", "count")
-        .attr("text-anchor", "middle").attr("x", (d, i) => i * sw + sw / 2).attr("y", top - 5)
-        .html((d, i) => `<tspan fill="${CRISES["2008"].color}">${a.get(i) || 0}</tspan>` +
-          ` · <tspan fill="${CRISES.covid.color}">${b.get(i) || 0}</tspan>`);
+        .attr("text-anchor", "middle").attr("x", (d, i) => i * sw + sw / 2).attr("y", top - 7)
+        .html((d, i) => `<tspan class="t2008">${a.get(i) || 0}</tspan>` +
+          ` · <tspan class="tcovid">${b.get(i) || 0}</tspan>`);
+      node.querySelector("svg").setAttribute("aria-label", "Colour legend. Hover a colour to highlight its CMAs on " +
+        "both maps. CMAs per colour, 2008 / COVID-19: " +
+        MAP_COLORS.map((c, i) => `${CLASS_LABELS[i]}: ${a.get(i) || 0} / ${b.get(i) || 0}`).join("; ") + ".");
     }
-    svg.append("text").attr("class", "count").attr("x", -8).attr("y", top - 5).attr("text-anchor", "end")
-      .text("CMAs:");
     return { render };
   }
 

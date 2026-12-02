@@ -338,10 +338,11 @@ dialog.about .swatches span { width: 18px; height: 12px; border: 0.5px solid #77
 .map-legend svg { display: block; width: 100%; height: auto; overflow: visible; }
 .map-legend .swatch { stroke: #777; stroke-width: 0.5; cursor: pointer; }
 .map-legend .swatch:hover, .map-legend .swatch.on { stroke: #000; stroke-width: 2; }
-.map-legend .tick-text { font-size: 12px; fill: var(--ink); }
-.map-legend .end-text, .map-legend .note-text { font-size: 11.5px; fill: var(--muted); }
+.map-legend .tick-text { font-size: 14px; fill: var(--ink); }
+.map-legend .end-text, .map-legend .note-text { font-size: 13px; fill: var(--muted); }
 .map-legend .note-text { font-style: italic; }
-.map-legend .count { font-size: 10.5px; fill: var(--muted); }
+.map-legend .count { font-size: 14px; font-weight: 700; fill: var(--muted); }
+.map-legend .count-head { font-size: 14px; fill: var(--ink); }
 
 /* ---------------------------------------------------------------- slider */
 .k-slider {
