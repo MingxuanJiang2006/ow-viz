@@ -492,6 +492,8 @@ dialog.about .swatches span { width: 18px; height: 12px; border: 0.5px solid #77
 .q-zero { stroke: #888; stroke-width: 0.8; }
 .q-conn { stroke: #b0b0b0; stroke-width: 2; }
 .q-dot { stroke: #fff; stroke-width: 1.5; }
+.q-share { font-size: 12px; font-weight: 400; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+.q-unit { font-size: var(--fs-small); color: var(--explain); margin: -2px 0 10px; }
 .q-val { font-size: 13px; font-weight: 700; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
 .q-spark { fill: none; stroke-width: 2; }
 .q-axis-title { font-size: 12px; fill: var(--muted); }

@@ -68,7 +68,7 @@ export function mountAbout(dialog, openBtn) {
           refer to the head of the case) are inferred and should be checked against the ministry's data dictionary.
           Within each dimension the groups add up to the total caseload.</li>
         <li>Step 3 shares are compared with the group's average share in the baseline year (2007 or 2019), in
-          percentage points; a rise from 20% to 25% is +5 points, not +25%.</li>
+          percentage points (pp); a rise from 20% to 25% of the caseload is +5 pp, not +25%.</li>
         <li>Moving together is not causation: caseloads also respond to policy (e.g. CERB, rate changes,
           eligibility rules), which differed between the two periods.</li>
       </ul>

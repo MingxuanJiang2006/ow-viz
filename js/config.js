@@ -190,8 +190,8 @@ export const Q3_DIMENSIONS = {
  */
 export const TAKEAWAYS = {
   q3: "Ontario-wide takeaway: after 2008, new cases flooded in, so long-term cases (19+ months on assistance) fell slightly " +
-      "as a share (−1.4 points by quarter +6); after COVID-19, new cases stopped arriving, so their share jumped " +
-      "from 55% to about 68% of Ontario's caseload.",
+      "as a share, from 32% to 31% of Ontario's caseload by quarter +6 (−1.4 pp, percentage points); after COVID-19, new " +
+      "cases stopped arriving, so their share jumped from 55% to 68% (+12.8 pp).",
   q4: "Ontario-wide takeaway: after 2008, caseloads rose with unemployment and stayed high as it eased; under COVID-19 " +
       "unemployment jumped to 11.6% while caseloads fell 21%, a decoupling that matches the period of federal " +
       "income supports (CERB).",
