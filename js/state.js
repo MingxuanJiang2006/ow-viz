@@ -36,24 +36,30 @@ export const store = {
 };
 
 // ---- URL hash sync --------------------------------------------------------
+// The hash is the only place step / k / cma live: nothing is kept in localStorage,
+// so the bare URL always opens Step 1 with the defaults, and a shared link opens
+// exactly the state it names (keys it leaves out fall back to the defaults).
 export function readHash() {
   const p = new URLSearchParams(location.hash.slice(1));
-  const patch = {};
-  if (p.has("step")) patch.step = Math.max(1, Math.min(3, +p.get("step") || 1));
-  if (p.has("cma")) patch.selectedCMA = p.get("cma") || null;
-  if (p.has("k") && !Number.isNaN(+p.get("k"))) patch.k = clampK(p.get("k"));
-  return patch;
+  const k = p.has("k") && p.get("k") !== "" && !Number.isNaN(+p.get("k")) ? clampK(p.get("k")) : K_DEFAULT;
+  return {
+    step: Math.max(1, Math.min(3, Math.round(+p.get("step")) || 1)),
+    selectedCMA: p.get("cma") || null,
+    k,
+  };
 }
 
 export function writeHash(s = state, { push = false } = {}) {
-  const p = new URLSearchParams();
-  p.set("step", s.step);
+  // Step 1 has no k or CMA, so it keeps the bare URL
+  let url = location.pathname + location.search;
   if (s.step > 1) {
+    const p = new URLSearchParams();
+    p.set("step", s.step);
     p.set("k", s.k);
     if (s.selectedCMA) p.set("cma", s.selectedCMA);
+    url += "#" + p.toString();
   }
-  const h = "#" + p.toString();
-  if (h === location.hash) return;
-  if (push) history.pushState(null, "", h);
-  else history.replaceState(null, "", h);
+  if (url === location.pathname + location.search + location.hash) return;
+  if (push) history.pushState(null, "", url);
+  else history.replaceState(null, "", url);
 }
