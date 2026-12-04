@@ -38,13 +38,17 @@ export async function mount(el) {
         </div>
       </div>
       <div class="q-panels">
-        ${VIEWS.map((v, i) => `<section class="q-view" role="tabpanel" id="panel-${v.id}"
-            aria-labelledby="tab-${v.id}" ${i ? "hidden" : ""}></section>`).join("")}
+        ${VIEWS.map((v, i) => `<section class="q-view${i ? " is-off" : ""}" role="tabpanel" id="panel-${v.id}"
+            aria-labelledby="tab-${v.id}" ${i ? "inert" : ""}></section>`).join("")}
       </div>
     </div>`;
 
   const tabs = [...el.querySelectorAll('[role="tab"]')];
-  const mounted = new Set();
+  // Both views are built once, up front, into their own panels. The panels share one grid cell
+  // (see .q-panels in style.css), so the container is always as tall as the taller view, and a
+  // tab switch only flips visibility: nothing is cleared, redrawn or re-measured.
+  const panel = (id) => el.querySelector(`#panel-${id}`);
+  const ready = Object.fromEntries(VIEWS.map((v) => [v.id, v.load().then((mod) => mod.mount(panel(v.id)))]));
 
   async function select(id, focus = false) {
     tabs.forEach((t) => {
@@ -53,12 +57,12 @@ export async function mount(el) {
       t.tabIndex = on ? 0 : -1;
       if (on && focus) t.focus();
     });
-    for (const v of VIEWS) el.querySelector(`#panel-${v.id}`).hidden = v.id !== id;
-    if (!mounted.has(id)) {
-      mounted.add(id);
-      const v = VIEWS.find((x) => x.id === id);
-      const mod = await v.load();
-      await mod.mount(el.querySelector(`#panel-${id}`));
+    await ready[id];   // only waits if the view is still loading (first second after Step 3 opens)
+    if (tabs.find((t) => t.getAttribute("aria-selected") === "true")?.id !== `tab-${id}`) return;   // a later click won
+    for (const v of VIEWS) {
+      const on = v.id === id, p = panel(v.id);
+      p.classList.toggle("is-off", !on);
+      p.inert = !on;
     }
   }
   tabs.forEach((t, i) => {
@@ -84,5 +88,5 @@ export async function mount(el) {
 
   await mountTwinMaps(el.querySelector("#s3-maps"), { compact: true, legend: true });
   mountSlider(el.querySelector("#s3-slider"), { compact: true });
-  await select(VIEWS[0].id);
+  await Promise.all(Object.values(ready));
 }

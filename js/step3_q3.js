@@ -10,7 +10,7 @@
 import * as d3 from "https://cdn.jsdelivr.net/npm/d3@7.9.0/+esm";
 import {
   K_MIN, K_MAX, CRISES, CRISIS_KEYS, PROVINCE, SHORT, TAKEAWAYS, Q3_DIMENSIONS,
-  signed, kLabel, calendarLabel,
+  signed, kLabel, calendarLabel, motion,
 } from "./config.js";
 import { loadQ3 } from "./data.js";
 import { store } from "./state.js";
@@ -130,13 +130,74 @@ export async function mount(el) {
   radioKeys(dimBtns, (b) => { dim = b.dataset.dim; render(); });
   radioKeys(mBtns, (b) => { measure = b.dataset.m; render(); });
 
+  // ---- persistent skeleton: built once, then only updated (D3 join/update) ----
   const svg = d3.select(el.querySelector(".q-chart")).append("svg").attr("role", "img");
   const xs = d3.scaleLinear([K_MIN, K_MAX], [COL.sp0, COL.sp1]);
-
+  const body = svg.append("g");
+  const colHead = body.append("text").attr("class", "q-colhead").attr("x", (COL.dot0 + COL.dot1) / 2).attr("y", 16)
+    .attr("text-anchor", "middle");
+  body.append("text").attr("class", "q-colhead").attr("x", (COL.sp0 + COL.sp1) / 2).attr("y", 16)
+    .attr("text-anchor", "middle").text("Over time (click to move the slider)");
+  const lg = body.append("g").attr("transform", `translate(${COL.dot0},${34})`);
+  CRISIS_KEYS.forEach((c, i) => {
+    const g = lg.append("g").attr("transform", `translate(${i * 150},0)`);
+    g.append("circle").attr("r", 5.5).attr("fill", CRISES[c].color);
+    g.append("text").attr("class", "q-legend").attr("x", 10).attr("dy", "0.35em").text(CRISES[c].label);
+  });
+  const rowsG = body.append("g");
+  const axisD = body.append("g").attr("class", "axis");
+  const axisDTitle = body.append("text").attr("class", "q-axis-title").attr("x", (COL.dot0 + COL.dot1) / 2)
+    .attr("text-anchor", "middle");
+  const axisS = body.append("g").attr("class", "axis");
+  const axisSTitle = body.append("text").attr("class", "q-axis-title").attr("x", (COL.sp0 + COL.sp1) / 2)
+    .attr("text-anchor", "middle").text("Quarters since recession began (rows use the dot-plot scale)");
+  const surface = body.append("rect").attr("fill", "transparent").style("cursor", "pointer")
+    .attr("x", COL.sp0).attr("width", COL.sp1 - COL.sp0).attr("y", TOP);
   // hover/click on the small charts: guide on every row, click moves the slider
   const hoverG = svg.append("g").attr("pointer-events", "none").attr("display", "none");
-  const body = svg.insert("g", ":first-child");
+  const hoverLine = hoverG.append("line").attr("class", "hover-guide").attr("y1", TOP);
+  const hoverText = hoverG.append("text").attr("class", "q-hover").attr("y", TOP - 4);
+  const kAt = (event) => Math.max(K_MIN, Math.min(K_MAX, Math.round(xs.invert(d3.pointer(event, svg.node())[0]))));
+  surface
+    .on("pointermove", (event) => {
+      const kk = kAt(event);
+      hoverG.attr("display", null);
+      hoverLine.attr("x1", xs(kk)).attr("x2", xs(kk));
+      hoverText.attr("x", xs(kk)).attr("text-anchor", xs(kk) > COL.sp1 - 60 ? "end" : "middle").text(`Quarter ${kLabel(kk)}`);
+    })
+    .on("pointerleave", () => hoverG.attr("display", "none"))
+    .on("click", (event) => store.set({ k: kAt(event) }));
 
+  /** Builds the fixed parts of one row (called once per row as it enters). */
+  function rowEnter(enter) {
+    const row = enter.append("g").attr("class", "q-row");
+    row.append("title");
+    row.append("rect").attr("class", "q-row-bg").attr("x", 0).attr("width", W).attr("height", ROW);
+    row.append("text").attr("class", "q-group").attr("x", 8).attr("y", ROW / 2 - 6);
+    row.append("text").attr("class", "q-base").attr("x", 8).attr("y", ROW / 2 + 13).append("title");
+    row.append("line").attr("class", "q-zero dz").attr("y1", 6).attr("y2", ROW - 6);
+    row.append("line").attr("class", "q-conn").attr("y1", ROW / 2).attr("y2", ROW / 2);
+    row.append("text").attr("class", "q-base nodata").attr("x", (COL.dot0 + COL.dot1) / 2).attr("y", ROW / 2)
+      .attr("text-anchor", "middle").text("No data for this quarter");
+    const sp = row.append("g").attr("class", "spark");
+    for (const c of CRISIS_KEYS) {
+      const b = CRISES[c].band;
+      sp.append("rect").attr("x", xs(b[0])).attr("width", xs(b[1]) - xs(b[0])).attr("y", 6).attr("height", ROW - 12)
+        .attr("fill", CRISES[c].bandColor).attr("opacity", CRISES[c].bandOpacity);
+    }
+    sp.append("line").attr("class", "q-zero sz").attr("x1", COL.sp0).attr("x2", COL.sp1);
+    CRISIS_KEYS.forEach((c, j) => sp.append("path").attr("class", `q-spark s${j} ${c === "2008" ? "c2008" : "ccovid"}`));
+    CRISIS_KEYS.forEach((c, j) => sp.append("circle").attr("class", `scur s${j}`).attr("r", 3.5).attr("fill", CRISES[c].color));
+    sp.append("line").attr("class", "k-line").attr("y1", 4).attr("y2", ROW - 4);
+    CRISIS_KEYS.forEach((c, j) => {
+      row.append("circle").attr("class", `q-dot d${j}`).attr("r", 7).attr("cy", ROW / 2).attr("fill", CRISES[c].color).append("title");
+      row.append("text").attr("class", `q-val v${j}`).attr("fill", CRISES[c].color).attr("dy", "0.35em");
+      row.append("text").attr("class", `q-share h${j}`).attr("fill", CRISES[c].color).attr("dy", "0.35em").attr("y", ROW / 2 + 10);
+    });
+    return row;
+  }
+
+  let lastDim = null;
   function render() {
     const st = store.get(), k = st.k;
     const code = st.selectedCMA || PROVINCE;
@@ -148,6 +209,11 @@ export async function mount(el) {
     title.textContent = `${code === PROVINCE ? "Ontario" : `${SHORT[code]} CMA`} — who is on Ontario Works`;
     note.textContent = m.note;
     dimdef.textContent = `${dim}: ${Q3_DIMENSIONS[dim] || ""}.`;
+    // a new dimension brings new rows: they appear in place; only data changes are animated
+    const dur = lastDim === dim ? motion(260) : 0;
+    lastDim = dim;
+    // duration 0 sets attributes now (a 0 ms transition would still wait a frame and could flash)
+    const T = (sel) => (dur ? sel.transition("q3").duration(dur).ease(d3.easeCubicOut) : sel.interrupt("q3"));
 
     // series per crisis × group
     const S = {};
@@ -162,7 +228,7 @@ export async function mount(el) {
     const fmt = (v) => `${signed(v, m.digits)}${m.unit === "%" ? "%" : " pp"}`;
     // share at k = baseline share + smoothed pp change (so the two numbers always agree)
     const shareText = (base, pp) => Number.isFinite(base) ? `${Math.round(base)}% → ${Math.round(base + pp)}%` : "";
-    const tipText = (c, grp, r, val) => {
+    const tipText = (c, r, val) => {
       const yr = c === "2008" ? "2007" : "2019";
       if (measure === "pp") {
         const base = r?.baseShare;
@@ -174,111 +240,83 @@ export async function mount(el) {
     };
 
     svg.attr("viewBox", `0 0 ${W} ${H}`);
-    body.selectAll("*").remove();
+    colHead.text(`At quarter ${kLabel(k)}  (${calendarLabel("2008", k)} / ${calendarLabel("covid", k)})`);
 
-    // headings + legend
-    body.append("text").attr("class", "q-colhead").attr("x", (COL.dot0 + COL.dot1) / 2).attr("y", 16)
-      .attr("text-anchor", "middle").text(`At quarter ${kLabel(k)}  (${calendarLabel("2008", k)} / ${calendarLabel("covid", k)})`);
-    body.append("text").attr("class", "q-colhead").attr("x", (COL.sp0 + COL.sp1) / 2).attr("y", 16)
-      .attr("text-anchor", "middle").text("Over time (click to move the slider)");
-    const lg = body.append("g").attr("transform", `translate(${COL.dot0},${34})`);
-    CRISIS_KEYS.forEach((c, i) => {
-      const g = lg.append("g").attr("transform", `translate(${i * 150},0)`);
-      g.append("circle").attr("r", 5.5).attr("fill", CRISES[c].color);
-      g.append("text").attr("class", "q-legend").attr("x", 10).attr("dy", "0.35em").text(CRISES[c].label);
-    });
-
-    groups.forEach((grp, i) => {
-      const y0 = TOP + i * ROW;
-      const row = body.append("g").attr("transform", `translate(0,${y0})`);
-      if (i % 2 === 0) row.append("rect").attr("class", "q-row-bg").attr("x", 0).attr("width", W).attr("height", ROW);
-      // label
+    // one datum per row, with everything the row needs
+    const cy = ROW / 2;
+    const data = groups.map((grp, i) => {
       const base = CRISIS_KEYS.map((c) => S[c].get(grp)?.[0]?.baseShare);
-      row.append("text").attr("class", "q-group").attr("x", 8).attr("y", ROW / 2 - 6).text(grp);
-      if (base.every(Number.isFinite)) {
-        row.append("text").attr("class", "q-base").attr("x", 8).attr("y", ROW / 2 + 13)
-          .text(`Baseline share ${Math.round(base[0])}% · ${Math.round(base[1])}%`)
-          .append("title").text(`Share of cases in the baseline year: ${base[0].toFixed(1)}% in 2007, ${base[1].toFixed(1)}% in 2019`);
-      }
-      // dot plot
-      const cy = ROW / 2;
-      row.append("line").attr("class", "q-zero").attr("x1", xd(0)).attr("x2", xd(0)).attr("y1", 6).attr("y2", ROW - 6);
       const v = CRISIS_KEYS.map((c) => S[c].get(grp)?.[k - K_MIN]?.[m.key]);
-      if (v.every(Number.isFinite)) {
-        row.append("line").attr("class", "q-conn").attr("x1", xd(v[0])).attr("x2", xd(v[1])).attr("y1", cy).attr("y2", cy);
-        const hiIdx = v[0] >= v[1] ? 0 : 1;
-        const tips = CRISIS_KEYS.map((c, j) => tipText(c, grp, S[c].get(grp)?.[k - K_MIN], v[j]));
-        row.append("title").text(`${grp} at quarter ${kLabel(k)}\n${tips.join("\n")}`);
-        const subs = CRISIS_KEYS.map((c, j) => (measure === "pp" ? shareText(S[c].get(grp)?.[0]?.baseShare, v[j]) : ""));
-        const place = placeLabels(v.map(xd), hiIdx, v.map(fmt), subs, labelEnd(grp, base), cy);
-        CRISIS_KEYS.forEach((c, j) => {
-          row.append("circle").attr("class", "q-dot").attr("r", 7).attr("cx", xd(v[j])).attr("cy", cy)
-            .attr("fill", CRISES[c].color).append("title").text(tips[j]);
-          const p = place[j], x = xd(v[j]) + (p.right ? 11 : -11), anchor = p.right ? "start" : "end";
-          row.append("text").attr("class", "q-val").attr("fill", CRISES[c].color)
-            .attr("x", x).attr("y", cy + p.dy + (p.two ? -6 : 0)).attr("dy", "0.35em")
-            .attr("text-anchor", anchor).text(fmt(v[j]));
-          if (p.two) row.append("text").attr("class", "q-share").attr("fill", CRISES[c].color)
-            .attr("x", x).attr("y", cy + 10).attr("dy", "0.35em").attr("text-anchor", anchor).text(subs[j]);
-        });
-      } else {
-        row.append("text").attr("class", "q-base").attr("x", (COL.dot0 + COL.dot1) / 2).attr("y", cy)
-          .attr("text-anchor", "middle").text("No data for this quarter");
-      }
-      // small multiple
-      const sp = row.append("g");
-      for (const c of CRISIS_KEYS) {
-        const b = CRISES[c].band;
-        sp.append("rect").attr("x", xs(b[0])).attr("width", xs(b[1]) - xs(b[0])).attr("y", 6).attr("height", ROW - 12)
-          .attr("fill", CRISES[c].bandColor).attr("opacity", CRISES[c].bandOpacity);
-      }
-      sp.append("line").attr("class", "q-zero").attr("x1", COL.sp0).attr("x2", COL.sp1).attr("y1", ys(0)).attr("y2", ys(0));
-      for (const c of CRISIS_KEYS) {
-        const rows = (S[c].get(grp) || []).filter((r) => Number.isFinite(r[m.key]));
-        sp.append("path").datum(rows).attr("class", `q-spark ${c === "2008" ? "c2008" : "ccovid"}`)
-          .attr("d", d3.line().defined((r) => Number.isFinite(r[m.key])).x((r) => xs(r.k)).y((r) => ys(r[m.key])));
-        const r = S[c].get(grp)?.[k - K_MIN];
-        if (r && Number.isFinite(r[m.key])) {
-          sp.append("circle").attr("r", 3.5).attr("cx", xs(k)).attr("cy", ys(r[m.key])).attr("fill", CRISES[c].color);
-        }
-      }
-      sp.append("line").attr("class", "k-line").attr("x1", xs(k)).attr("x2", xs(k)).attr("y1", 4).attr("y2", ROW - 4);
+      const ok = v.every(Number.isFinite);
+      const hiIdx = v[0] >= v[1] ? 0 : 1;
+      const subs = CRISIS_KEYS.map((c, j) => (measure === "pp" && ok ? shareText(base[j], v[j]) : ""));
+      const place = ok ? placeLabels(v.map(xd), hiIdx, v.map(fmt), subs, labelEnd(grp, base), cy) : null;
+      const tips = ok ? CRISIS_KEYS.map((c, j) => tipText(c, S[c].get(grp)?.[k - K_MIN], v[j])) : [];
+      const series = CRISIS_KEYS.map((c) => (S[c].get(grp) || []).filter((r) => Number.isFinite(r[m.key])));
+      const cur = CRISIS_KEYS.map((c) => S[c].get(grp)?.[k - K_MIN]?.[m.key]);
+      return { grp, i, base, v, ok, subs, place, tips, series, cur };
     });
+
+    const rows = rowsG.selectAll("g.q-row").data(data, (d) => d.grp)
+      .join(rowEnter, (u) => u, (x) => x.remove())
+      .attr("transform", (d) => `translate(0,${TOP + d.i * ROW})`);
+    rows.select(":scope > title").text((d) => (d.ok ? `${d.grp} at quarter ${kLabel(k)}\n${d.tips.join("\n")}` : d.grp));
+    rows.select(".q-row-bg").attr("display", (d) => (d.i % 2 === 0 ? null : "none"));
+    rows.select(".q-group").text((d) => d.grp);
+    rows.select(".q-base:not(.nodata)").attr("display", (d) => (d.base.every(Number.isFinite) ? null : "none"))
+      .each(function (d) {
+        if (!d.base.every(Number.isFinite)) return;
+        const t = d3.select(this);
+        t.text(`Baseline share ${Math.round(d.base[0])}% · ${Math.round(d.base[1])}%`)
+          .append("title").text(`Share of cases in the baseline year: ${d.base[0].toFixed(1)}% in 2007, ${d.base[1].toFixed(1)}% in 2019`);
+      });
+    T(rows.select(".dz")).attr("x1", xd(0)).attr("x2", xd(0));
+    rows.select(".nodata").attr("display", (d) => (d.ok ? "none" : null));
+    const conn = rows.select(".q-conn").attr("display", (d) => (d.ok ? null : "none"));
+    T(conn.filter((d) => d.ok)).attr("x1", (d) => xd(d.v[0])).attr("x2", (d) => xd(d.v[1]));
+    CRISIS_KEYS.forEach((c, j) => {
+      const dot = rows.select(`.d${j}`).attr("display", (d) => (d.ok ? null : "none"));
+      dot.select("title").text((d) => d.tips[j] || "");
+      T(dot.filter((d) => d.ok)).attr("cx", (d) => xd(d.v[j]));
+      for (const cls of [`v${j}`, `h${j}`]) {
+        const isShare = cls[0] === "h";
+        const lab = rows.select(`.${cls}`)
+          .attr("display", (d) => (d.ok && (!isShare || d.place[j].two) ? null : "none"))
+          .filter((d) => d.ok)
+          .text((d) => (isShare ? d.subs[j] : fmt(d.v[j])));
+        lab.each(function (d) {
+          const p = d.place[j], anchor = p.right ? "start" : "end";
+          const x = xd(d.v[j]) + (p.right ? 11 : -11);
+          const y = isShare ? cy + 10 : cy + p.dy + (p.two ? -6 : 0);
+          const t = d3.select(this);
+          // a label that changes side jumps there; one that stays on its side moves with its dot
+          if (t.attr("text-anchor") !== anchor || t.attr("x") == null) t.interrupt("q3").attr("text-anchor", anchor).attr("x", x).attr("y", y);
+          else T(t).attr("x", x).attr("y", y);
+        });
+      }
+      const line = d3.line().x((r) => xs(r.k)).y((r) => ys(r[m.key]));
+      T(rows.select(`path.s${j}`)).attr("d", (d) => line(d.series[j]));
+      const sc = rows.select(`circle.s${j}`).attr("display", (d) => (Number.isFinite(d.cur[j]) ? null : "none"));
+      T(sc.filter((d) => Number.isFinite(d.cur[j]))).attr("cx", xs(k)).attr("cy", (d) => ys(d.cur[j]));
+    });
+    T(rows.select(".sz")).attr("y1", ys(0)).attr("y2", ys(0));
+    T(rows.select(".k-line")).attr("x1", xs(k)).attr("x2", xs(k));
 
     // axes
     const yAxis = TOP + groups.length * ROW;
-    body.append("g").attr("class", "axis").attr("transform", `translate(0,${yAxis})`)
-      .call(d3.axisBottom(xd).ticks(5).tickFormat((d) => (d ? `${signed(d)}` : "0")).tickSizeOuter(0));
-    body.append("text").attr("class", "q-axis-title").attr("x", (COL.dot0 + COL.dot1) / 2).attr("y", yAxis + 38)
-      .attr("text-anchor", "middle").text(m.axis);
-    body.append("g").attr("class", "axis").attr("transform", `translate(0,${yAxis})`)
+    axisD.attr("transform", `translate(0,${yAxis})`);
+    T(axisD).call(d3.axisBottom(xd).ticks(5).tickFormat((d) => (d ? `${signed(d)}` : "0")).tickSizeOuter(0));
+    axisDTitle.attr("y", yAxis + 38).text(m.axis);
+    axisS.attr("transform", `translate(0,${yAxis})`)
       .call(d3.axisBottom(xs).tickValues([-16, -8, 0, 8, 16, 20]).tickFormat(kLabel).tickSizeOuter(0));
-    body.append("text").attr("class", "q-axis-title").attr("x", (COL.sp0 + COL.sp1) / 2).attr("y", yAxis + 38)
-      .attr("text-anchor", "middle").text("Quarters since recession began (rows use the dot-plot scale)");
-
-    // hover / click surface over the small charts
-    body.append("rect").attr("fill", "transparent").style("cursor", "pointer")
-      .attr("x", COL.sp0).attr("width", COL.sp1 - COL.sp0).attr("y", TOP).attr("height", groups.length * ROW)
-      .on("pointermove", (event) => {
-        const kk = Math.max(K_MIN, Math.min(K_MAX, Math.round(xs.invert(d3.pointer(event, svg.node())[0]))));
-        hoverG.attr("display", null).selectAll("*").remove();
-        hoverG.append("line").attr("class", "hover-guide").attr("x1", xs(kk)).attr("x2", xs(kk))
-          .attr("y1", TOP).attr("y2", yAxis);
-        hoverG.append("text").attr("class", "q-hover").attr("x", xs(kk)).attr("y", TOP - 4)
-          .attr("text-anchor", xs(kk) > COL.sp1 - 60 ? "end" : "middle").text(`Quarter ${kLabel(kk)}`);
-      })
-      .on("pointerleave", () => hoverG.attr("display", "none"))
-      .on("click", (event) => {
-        store.set({ k: Math.round(xs.invert(d3.pointer(event, svg.node())[0])) });
-      });
-    svg.node().appendChild(hoverG.node());
+    axisSTitle.attr("y", yAxis + 38);
+    surface.attr("height", groups.length * ROW);
+    hoverLine.attr("y2", yAxis);
 
     // text alternative
-    const desc = groups.map((g) => {
-      const vv = CRISIS_KEYS.map((c) => S[c].get(g)?.[k - K_MIN]?.[m.key]);
-      if (measure !== "pp") return `${g}: 2008 ${fmt(vv[0])}, COVID-19 ${fmt(vv[1])}`;
-      const bb = CRISIS_KEYS.map((c) => S[c].get(g)?.[0]?.baseShare);
-      return `${g}: 2008 ${shareText(bb[0], vv[0])} (${fmt(vv[0])}), COVID-19 ${shareText(bb[1], vv[1])} (${fmt(vv[1])})`;
+    const desc = data.map((d) => {
+      if (measure !== "pp") return `${d.grp}: 2008 ${fmt(d.v[0])}, COVID-19 ${fmt(d.v[1])}`;
+      return `${d.grp}: 2008 ${shareText(d.base[0], d.v[0])} (${fmt(d.v[0])}), COVID-19 ${shareText(d.base[1], d.v[1])} (${fmt(d.v[1])})`;
     }).join("; ");
     svg.attr("aria-label", `${title.textContent}. ${dim}, ${m.label.toLowerCase()} at quarter ${kLabel(k)}. ${desc}.`);
   }

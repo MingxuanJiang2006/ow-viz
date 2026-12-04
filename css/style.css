@@ -466,6 +466,11 @@ dialog.about .swatches span { width: 18px; height: 12px; border: 0.5px solid #77
 .link-btn.small { font-size: var(--fs-small); padding: 2px 0; }
 
 .q-view { position: relative; min-height: 400px; }
+/* Q3 and Q4 sit in the same grid cell: the hidden one keeps its layout (so the container keeps the
+   taller view's height and its text can still be measured) but is invisible and not focusable. */
+.q-panels { display: grid; }
+.q-panels > .q-view { grid-area: 1 / 1; min-width: 0; }
+.q-view.is-off { visibility: hidden; pointer-events: none; }
 .q-title { font-size: 18px; margin: 0 0 8px; }
 .q-takeaway {
   background: var(--panel); border: 1px solid var(--panel-edge); border-radius: var(--radius);
